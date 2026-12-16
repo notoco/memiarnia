@@ -55,3 +55,7 @@ aktualizacja podpisana innym kluczem wymaga odinstalowania aplikacji, co kasuje 
 Gdy serwis przebuduje stronę, trzeba poprawić jego parser.
 
 Treści należą do ich autorów i serwisów. Aplikacja jest do użytku prywatnego.
+
+## Licencja
+
+Kod aplikacji: MIT, zobacz [LICENSE](LICENSE). Licencja nie obejmuje treści pobieranych z serwisów.
