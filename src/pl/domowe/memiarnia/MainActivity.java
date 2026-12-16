@@ -1,7 +1,10 @@
 package pl.domowe.memiarnia;
 
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -14,10 +17,14 @@ import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.Map;
 
 /**
@@ -32,6 +39,9 @@ public class MainActivity extends Activity {
             "9gag.com", "demotywatory.pl", "joemonster.org", "wiocha.pl", "mistrzowie.org", "chamsko.pl",
             "jbzd.com.pl", "kwejk.pl", "jeja.pl",
     };
+
+    // Hosts serving pictures and films, besides the sites themselves.
+    private static final String[] MEDIA = {"9cache.com", "demotywatoryfb.pl", "dmty.pl"};
 
     private WebView web;
 
@@ -95,13 +105,83 @@ public class MainActivity extends Activity {
         if (!"https".equals(url.getProtocol())) {
             return false;
         }
-        String host = url.getHost();
-        for (String site : SITES) {
-            if (host.equals(site) || host.endsWith("." + site)) {
+        return within(url.getHost(), SITES);
+    }
+
+    private static boolean within(String host, String[] domains) {
+        for (String domain : domains) {
+            if (host.equals(domain) || host.endsWith("." + domain)) {
                 return true;
             }
         }
         return false;
+    }
+
+    // Opens Android's share sheet with a link.
+    private WebResourceResponse shareText(String text) {
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+        runOnUiThread(() -> startActivity(Intent.createChooser(send, null)));
+        return reply(200, "text/plain", new ByteArrayInputStream("link".getBytes()));
+    }
+
+    // Downloads a picture or film and hands the file itself to Android's share sheet.
+    private WebResourceResponse shareFile(String address) {
+        try {
+            URL url = new URL(address);
+            if (!"https".equals(url.getProtocol()) || !(within(url.getHost(), SITES) || within(url.getHost(), MEDIA))) {
+                return error("adres spoza listy");
+            }
+            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(30000);
+            int status = connection.getResponseCode();
+            if (status != 200) {
+                return error("HTTP " + status);
+            }
+            File folder = ShareProvider.folder(this);
+            folder.mkdirs();
+            File[] old = folder.listFiles();
+            if (old != null) {
+                for (File file : old) {
+                    file.delete();
+                }
+            }
+            String path = url.getPath();
+            File file = new File(folder, path.substring(path.lastIndexOf('/') + 1).replaceAll("[^A-Za-z0-9._-]", "_"));
+            try (InputStream body = connection.getInputStream()) {
+                Files.copy(body, file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+            file = asJpeg(file);
+            Uri uri = new Uri.Builder().scheme("content").authority(ShareProvider.AUTHORITY)
+                    .appendPath(file.getName()).build();
+            String type = getContentResolver().getType(uri);
+            Intent send = new Intent(Intent.ACTION_SEND).setType(type).putExtra(Intent.EXTRA_STREAM, uri)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(ClipData.newRawUri(null, uri));
+            Intent chooser = Intent.createChooser(send, null).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            String done = type + " " + file.length();
+            runOnUiThread(() -> startActivity(chooser));
+            return reply(200, "text/plain", new ByteArrayInputStream(done.getBytes()));
+        } catch (IOException exc) {
+            return error(exc.getClass().getSimpleName());
+        }
+    }
+
+    // Messengers treat WebP as a sticker or refuse it, so still WebP pictures are sent as JPEG.
+    private static File asJpeg(File file) throws IOException {
+        if (!file.getName().toLowerCase().endsWith(".webp")) {
+            return file;
+        }
+        Bitmap bitmap = BitmapFactory.decodeFile(file.getPath());
+        if (bitmap == null) {
+            return file;
+        }
+        File jpeg = new File(file.getPath().substring(0, file.getPath().length() - 5) + ".jpg");
+        try (OutputStream out = Files.newOutputStream(jpeg.toPath())) {
+            bitmap.compress(Bitmap.CompressFormat.JPEG, 92, out);
+        }
+        bitmap.recycle();
+        return jpeg;
     }
 
     private static WebResourceResponse reply(int status, String type, InputStream body) {
@@ -148,8 +228,13 @@ public class MainActivity extends Activity {
             if ("/fetch".equals(path)) {
                 return download(uri.getQueryParameter("url"));
             }
+            if ("/share".equals(path)) {
+                String text = uri.getQueryParameter("text");
+                return text != null ? shareText(text) : shareFile(uri.getQueryParameter("url"));
+            }
             String name = path == null ? "" : path.substring(1);
-            String type = name.endsWith(".html") ? "text/html" : name.endsWith(".js") ? "text/javascript" : "text/css";
+            String type = name.endsWith(".html") ? "text/html" : name.endsWith(".js") ? "text/javascript"
+                    : name.endsWith(".svg") ? "image/svg+xml" : "text/css";
             try {
                 return reply(200, type, getAssets().open(name));
             } catch (IOException exc) {

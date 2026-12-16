@@ -303,6 +303,33 @@ function videoElement(source, poster) {
   return element('div', {className: 'player'}, video, sound);
 }
 
+// Sends the picture or film itself (or, for an embedded player, the link) through Android.
+function shareButton(post) {
+  const button = element('button', {className: 'share', title: 'Udostępnij'});
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      let media = post.video || post.image;
+      let query = '';
+      if (post.film) {
+        const page = parsePage(await download(post.link));
+        media = resolve(attr(page, 'video source', 'src') || attr(page, 'video', 'src'), post.link);
+        if (!media) query = 'text=' + encodeURIComponent(post.link);
+      }
+      const response = await fetch('/share?' + (query || 'url=' + encodeURIComponent(media)));
+      const body = await response.text();
+      if (!response.ok) throw new Error(body);
+      console.log('udostępnianie: ' + body);
+      button.classList.remove('failed');
+    } catch (error) {
+      console.log('udostępnianie: błąd ' + error.message);
+      button.classList.add('failed');
+    }
+    button.disabled = false;
+  };
+  return button;
+}
+
 function star(post) {
   const saved = () => favorites.some((item) => postId(item) === postId(post));
   const button = element('button', {className: 'star'});
@@ -342,7 +369,7 @@ function show(post) {
   const head = element('header', {});
   const heading = element('h2', {});
   if (post.title) heading.append(element('a', {textContent: post.title, href: post.link || '#'}));
-  head.append(heading, star(post));
+  head.append(heading, shareButton(post), star(post));
   const card = element('article', {}, head);
   if (post.video) {
     const player = videoElement(post.video, post.image);
@@ -371,7 +398,7 @@ async function openGallery(post) {
   const close = element('button', {className: 'close', textContent: '← Wróć', onclick: () => history.back()});
   const box = element('section', {}, status);
   main.querySelectorAll('video').forEach((video) => video.pause());
-  viewer.replaceChildren(element('header', {}, close, element('h2', {textContent: post.title}), star(post)), box);
+  viewer.replaceChildren(element('header', {}, close, element('h2', {textContent: post.title})), box);
   viewer.hidden = false;
   viewer.scrollTop = 0;
   history.pushState({gallery: true}, '');
@@ -393,6 +420,10 @@ async function openGallery(post) {
         else if (image) item.append(element('img', {src: resolve(image, address), loading: 'lazy', alt: ''}));
         item.querySelectorAll('img, video').forEach((media) => recycleViewer.observe(media));
         if (caption) item.append(element('p', {textContent: caption}));
+        if (source || image) {
+          const media = source ? {video: resolve(source, address)} : {image: resolve(image, address)};
+          item.prepend(element('header', {}, element('h2', {textContent: caption ? '' : String(found + 1)}), shareButton(media)));
+        }
         box.insertBefore(item, status);
         found += 1;
       }

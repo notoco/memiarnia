@@ -54,3 +54,7 @@ h2 { padding: 12px 14px; font-size: 16px; font-weight: 500; line-height: 1.35; }
 .pager button { border-radius: 20px; }
 .settings .row { margin: 8px; padding: 6px 14px; border: 0; border-radius: 12px; background: #1b1b1f; }
 .settings button { border-radius: 10px; }
+.share { width: 48px; height: 44px; flex: 0 0 auto; border: 0; background: no-repeat center / 22px url(share.svg); opacity: 0.6; }
+.share:disabled { animation: pulse 0.8s infinite alternate; }
+.share.failed { background-color: #5a1f1f; border-radius: 10px; }
+@keyframes pulse { from { opacity: 0.15; } to { opacity: 1; } }
