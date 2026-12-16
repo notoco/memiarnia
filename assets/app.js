@@ -1,0 +1,609 @@
+'use strict';
+
+// A source has lists (main page, waiting room...). A list is {label, url(page)} and the source
+// parses a downloaded page into {posts, more}.
+// A post is {title, link, image} or {title, link, video, image (poster)}, optionally with
+// gallery (number of pictures behind the link) or film (the video address is on the linked page).
+
+const attr = (node, selector, name) => node.querySelector(selector)?.getAttribute(name) || '';
+const text = (node, selector) => node.querySelector(selector)?.textContent.trim() || '';
+const resolve = (value, address) => value ? new URL(value, address).href : '';
+const parsePage = (body) => new DOMParser().parseFromString(body, 'text/html');
+
+function htmlSource(lists, selector, read) {
+  return {
+    lists,
+    parse(body, address) {
+      const page = parsePage(body);
+      const absolute = (value) => resolve(value, address);
+      const posts = [...page.querySelectorAll(selector)].map((node) => read(node, absolute)).filter(Boolean);
+      return {posts, more: posts.length > 0};
+    },
+  };
+}
+
+// First page at `first`, page N >= 2 at `rest` + N.
+const paged = (label, first, rest) => ({label, url: (page) => page === 1 ? first : rest + page});
+
+// Sites where the address of the next page is only known from the current one.
+const linked = (label, first) => ({label, url: (page, cursor) => cursor || first});
+
+function linkedSource(lists, selector, nextSelector, read) {
+  const source = htmlSource(lists, selector, read);
+  return {
+    lists,
+    parse(body, address) {
+      const result = source.parse(body, address);
+      const cursor = resolve(attr(parsePage(body), nextSelector, 'href'), address);
+      return {...result, more: result.more && Boolean(cursor), cursor};
+    },
+  };
+}
+
+const nineGag = (label, type) => ({label, url: (page, cursor) =>
+  'https://9gag.com/v1/group-posts/group/default/type/' + type + (cursor ? '?' + cursor : '')});
+
+// Demotywatory and Mistrzowie run on the same engine.
+function demotPost(node, absolute, imageSelector, linkSelector) {
+  const image = node.querySelector(imageSelector);
+  const video = attr(node, 'video source', 'src');
+  const poster = image?.getAttribute('src') || attr(node, 'video', 'poster');
+  if (!poster && !video) return null;
+  const root = node.closest('article') || node;
+  const title = text(root, '.demot-header a') || text(root, 'h2') || (image?.getAttribute('alt') || '').split(' – ')[0].trim();
+  const post = {title, link: absolute(attr(node, linkSelector, 'href')).split('#')[0], image: absolute(poster), video: absolute(video)};
+  const count = text(root, '.gallery_pics_count').match(/\d+/);
+  if (count || node.querySelector('.gallery')) post.gallery = count ? Number(count[0]) : true;
+  return post;
+}
+
+const jmFilm = (node, absolute) => {
+  const link = absolute(attr(node, 'a.movie-image-box', 'href'));
+  const image = absolute(attr(node, 'img.movie-image', 'src'));
+  if (!link || !image) return null;
+  return {title: text(node, '.movie-title'), link, image, film: true};
+};
+
+const jmPictures = (node, absolute) => {
+  const image = attr(node, 'img.image', 'src');
+  const video = attr(node, 'video source', 'src') || attr(node, 'video', 'src');
+  if (!image && !video) return null;
+  return {title: '', link: absolute(attr(node, 'a.gallery-picture-link', 'href')), image: absolute(image), video: absolute(video)};
+};
+
+const SOURCES = {
+  '9GAG': {
+    lists: [nineGag('Popularne', 'hot'), nineGag('Nowe', 'fresh')],
+    parse(body) {
+      const data = JSON.parse(body).data;
+      const posts = data.posts.filter((post) => post.type === 'Photo' || post.type === 'Animated').map((post) => ({
+        title: parsePage(post.title).body.textContent,
+        link: post.url.replace(/^http:/, 'https:'),
+        image: post.images.image700?.url,
+        video: post.type === 'Animated' ? post.images.image460sv?.url : '',
+      }));
+      return {posts, more: Boolean(data.nextCursor), cursor: data.nextCursor};
+    },
+  },
+
+  'Demoty': htmlSource([
+    paged('Główna', 'https://demotywatory.pl/', 'https://demotywatory.pl/page/'),
+    paged('Poczekalnia', 'https://demotywatory.pl/poczekalnia', 'https://demotywatory.pl/poczekalnia/page/'),
+  ], 'div.demotivator', (node, absolute) => demotPost(node, absolute, 'img.demot', 'a.picwrapper')),
+
+  'Joe Monster': (() => {
+    const pictures = htmlSource([], 'div.gallery-picture-container', jmPictures);
+    const films = htmlSource([], 'div.small-movie-box', jmFilm);
+    return {
+      lists: [
+        paged('Obrazki', 'https://joemonster.org/mg/lastup/list', 'https://joemonster.org/mg/lastup/list/'),
+        paged('Filmy', 'https://joemonster.org/filmy/najnowsze', 'https://joemonster.org/mobile/filmy/najnowsze/'),
+        paged('Filmy – poczekalnia', 'https://joemonster.org/filmy/poczekalnia', 'https://joemonster.org/mobile/filmy/poczekalnia/'),
+      ],
+      parse: (body, address) => (address.includes('/filmy') ? films : pictures).parse(body, address),
+    };
+  })(),
+
+  'Wiocha': htmlSource([
+    paged('Główna', 'https://wiocha.pl/absurdy', 'https://wiocha.pl/absurdy/'),
+    paged('Poczekalnia', 'https://wiocha.pl/poczekalnia', 'https://wiocha.pl/poczekalnia/'),
+  ], 'article.feed-card', (node, absolute) => {
+    const title = text(node, 'h3');
+    const link = absolute(attr(node, 'h3 a', 'href')).split('?')[0];
+    const player = node.querySelector('[id^="video-player-multi-"]');
+    if (player) {
+      // The player is set up by an inline script, so the address is read from its arguments.
+      const scripts = [...node.ownerDocument.querySelectorAll('script')].map((script) => script.textContent);
+      const setup = scripts.find((code) => code.includes("'#" + player.id + "'"));
+      const source = setup?.match(/sources:\s*(\[.*?\])/s);
+      if (!source) return null;
+      const poster = setup.match(/poster:\s*'([^']+)'/);
+      return {title, link, video: JSON.parse(source[1])[0]?.src, image: poster?.[1]};
+    }
+    const image = attr(node, 'picture img', 'src');
+    return image ? {title, link, image: absolute(image)} : null;
+  }),
+
+  'Mistrzowie': htmlSource([
+    paged('Główna', 'https://mistrzowie.org/', 'https://mistrzowie.org/page/'),
+    paged('Poczekalnia', 'https://mistrzowie.org/poczekalnia', 'https://mistrzowie.org/poczekalnia/page/'),
+  ], 'div.pic', (node, absolute) => demotPost(node, absolute, 'img.pic', 'a.pic_wrapper')),
+
+  'Chamsko': htmlSource([
+    paged('Główna', 'https://chamsko.pl/', 'https://chamsko.pl/page/'),
+    paged('Poczekalnia', 'https://chamsko.pl/poczekalnia/1', 'https://chamsko.pl/poczekalnia/'),
+  ], 'div.frame', (node, absolute) => {
+    const image = attr(node, 'div.image img', 'src');
+    const video = attr(node, 'video source', 'src') || attr(node, 'video', 'src');
+    if (!image && !video) return null;
+    return {title: text(node, 'h2'), link: absolute(attr(node, 'a', 'href')), image: absolute(image), video: absolute(video)};
+  }),
+
+  'Jbzd': htmlSource([
+    paged('Główna', 'https://jbzd.com.pl/', 'https://jbzd.com.pl/str/'),
+    paged('Oczekujące', 'https://jbzd.com.pl/oczekujace', 'https://jbzd.com.pl/oczekujace/'),
+  ], 'article.article', (node, absolute) => {
+    const title = text(node, 'h2 a');
+    const link = absolute(attr(node, 'h2 a', 'href'));
+    const player = node.querySelector('videoplyr');
+    if (player) {
+      const poster = JSON.parse(player.getAttribute(':options') || '{}').poster;
+      return {title, link, video: player.getAttribute('video_url'), image: poster};
+    }
+    const image = attr(node, 'img.article-image', 'src');
+    return image ? {title, link, image: absolute(image)} : null;
+  }),
+
+  'Kwejk': linkedSource([
+    linked('Główna', 'https://kwejk.pl/'),
+    linked('Oczekujące', 'https://kwejk.pl/oczekujace'),
+  ], 'div.media-element', 'a[class*="next"][href*="/strona/"]', (node, absolute) => {
+    const title = text(node, 'h2 a');
+    const link = absolute(attr(node, 'h2 a', 'href'));
+    const video = attr(node, 'player', 'source');
+    if (video) return {title, link, video, image: attr(node, 'player', 'poster')};
+    const image = attr(node, 'img.full-image', 'src') || node.getAttribute('data-image');
+    return image ? {title, link, image: absolute(image)} : null;
+  }),
+
+  'Jeja': linkedSource([
+    linked('Główna', 'https://memy.jeja.pl/'),
+    linked('Poczekalnia', 'https://memy.jeja.pl/poczekalnia.html'),
+    linked('Filmy', 'https://memy.jeja.pl/nowe,21,filmy.html'),
+  ], 'div.ob-left-box-images', '.pagination a.next-button', (node, absolute) => {
+    const title = text(node, 'h2 a');
+    const link = absolute(attr(node, 'h2 a', 'href'));
+    const video = attr(node, '.ob-left-images video source', 'src');
+    if (video) return {title, link, video: absolute(video), image: absolute(attr(node, '.ob-left-images video', 'poster'))};
+    const image = attr(node, '.ob-left-images img', 'src');
+    return image ? {title, link, image: absolute(image)} : null;
+  }),
+};
+
+const FAVORITES = '★';
+const SETTINGS = '⚙';
+
+function load(key, fallback) {
+  try {
+    return JSON.parse(localStorage.getItem(key)) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+const store = (key, value) => localStorage.setItem(key, JSON.stringify(value));
+
+let favorites = load('favorites', []);
+const hidden = new Set(load('hidden', []));
+// Saved order first; sources added by an app update go to the end.
+let order = [...new Set([...load('order', []).filter((name) => SOURCES[name]), ...Object.keys(SOURCES)])];
+const chosenList = load('lists', {});
+// true: separate pages with buttons; false: endless scrolling.
+let paging = load('paging', false);
+
+const tabs = document.getElementById('tabs');
+const fixed = document.getElementById('fixed');
+const sub = document.getElementById('sub');
+const main = document.getElementById('feeds');
+const viewer = document.getElementById('viewer');
+const feeds = {};
+let current = null; // {name, key, feed?}
+
+// Videos start only on a tap; one that scrolls away is paused.
+const offScreen = new IntersectionObserver((entries) => {
+  for (const entry of entries) {
+    if (!entry.isIntersecting) entry.target.pause();
+  }
+});
+// The sound switch is shared by all videos and remembered.
+let muted = load('muted', false);
+document.addEventListener('play', (event) => {
+  document.querySelectorAll('video').forEach((video) => { if (video !== event.target) video.pause(); });
+}, true);
+
+const nearEnd = new IntersectionObserver((entries) => {
+  if (entries.some((entry) => entry.isIntersecting)) loadMore();
+}, {rootMargin: '2500px'});
+
+function element(tag, properties, ...children) {
+  const node = Object.assign(document.createElement(tag), properties);
+  node.append(...children);
+  return node;
+}
+
+async function download(address) {
+  const response = await fetch('/fetch?url=' + encodeURIComponent(address));
+  const body = await response.text();
+  if (!response.ok) throw new Error(body);
+  return body;
+}
+
+const postId = (post) => post.link || post.video || post.image;
+
+const soundIcon = () => muted ? '🔇' : '🔊';
+
+function setMuted(value) {
+  muted = value;
+  store('muted', muted);
+  document.querySelectorAll('video').forEach((video) => { video.muted = muted; });
+  document.querySelectorAll('.sound').forEach((button) => { button.textContent = soundIcon(); });
+}
+
+// Pictures and videos far from the screen are released and fetched again (from the cache) on return.
+// The remembered aspect ratio keeps the card height, so the scroll position does not move.
+function release(media) {
+  const source = media.getAttribute('src');
+  const width = media.naturalWidth || media.videoWidth;
+  const height = media.naturalHeight || media.videoHeight;
+  if (!source || !width) return;
+  media.style.aspectRatio = width + ' / ' + height;
+  media.dataset.src = source;
+  media.removeAttribute('src');
+  if (media.tagName === 'VIDEO') media.load();
+}
+
+function recycler(root) {
+  return new IntersectionObserver((entries) => {
+    for (const {target, isIntersecting} of entries) {
+      if (!isIntersecting) release(target);
+      else if (target.dataset.src) {
+        target.src = target.dataset.src;
+        delete target.dataset.src;
+      }
+    }
+  }, {root, rootMargin: '3000px 0px'});
+}
+
+const recyclePage = recycler(null);
+const recycleViewer = recycler(viewer);
+
+// Removes cards for good: no observer or decoder keeps holding them.
+function drop(node) {
+  for (const media of node.querySelectorAll('img, video')) {
+    recyclePage.unobserve(media);
+    recycleViewer.unobserve(media);
+    offScreen.unobserve(media);
+    if (media.tagName === 'VIDEO') media.pause();
+    media.removeAttribute('src');
+    if (media.tagName === 'VIDEO') media.load();
+  }
+  node.remove();
+}
+
+function videoElement(source, poster) {
+  const video = element('video', {src: source, controls: true, muted, loop: true, playsInline: true,
+    preload: poster ? 'none' : 'metadata'});
+  if (poster) video.poster = poster;
+  video.addEventListener('play', () => { video.muted = muted; });
+  offScreen.observe(video);
+  const sound = element('button', {className: 'sound', textContent: soundIcon()});
+  sound.onclick = () => setMuted(!muted);
+  // The player's own mute control switches all videos too.
+  video.addEventListener('volumechange', () => { if (video.muted !== muted) setMuted(video.muted); });
+  return element('div', {className: 'player'}, video, sound);
+}
+
+function star(post) {
+  const saved = () => favorites.some((item) => postId(item) === postId(post));
+  const button = element('button', {className: 'star'});
+  const paint = () => {
+    button.textContent = saved() ? '★' : '☆';
+    button.classList.toggle('on', saved());
+  };
+  button.onclick = () => {
+    favorites = saved() ? favorites.filter((item) => postId(item) !== postId(post)) : [post, ...favorites];
+    store('favorites', favorites);
+    paint();
+  };
+  paint();
+  return button;
+}
+
+async function playFilm(post, poster, button) {
+  button.textContent = 'Wczytuję…';
+  try {
+    const page = parsePage(await download(post.link));
+    const source = attr(page, 'video source', 'src') || attr(page, 'video', 'src');
+    if (!source) {
+      // An embedded player (YouTube and the like): only the browser can show it.
+      button.replaceWith(element('a', {className: 'wide', href: post.link, textContent: 'Otwórz film w przeglądarce'}));
+      return;
+    }
+    const player = videoElement(resolve(source, post.link), post.image);
+    poster.replaceWith(player);
+    button.remove();
+    player.querySelector('video').play().catch(() => {});
+  } catch (error) {
+    button.textContent = 'Nie udało się (' + error.message + '). Spróbuj ponownie';
+  }
+}
+
+function show(post) {
+  const head = element('header', {});
+  const heading = element('h2', {});
+  if (post.title) heading.append(element('a', {textContent: post.title, href: post.link || '#'}));
+  head.append(heading, star(post));
+  const card = element('article', {}, head);
+  if (post.video) {
+    const player = videoElement(post.video, post.image);
+    recyclePage.observe(player.firstChild);
+    card.append(player);
+  } else {
+    const image = element('img', {src: post.image, loading: 'lazy', alt: ''});
+    recyclePage.observe(image);
+    card.append(image);
+    if (post.gallery) image.onclick = () => openGallery(post);
+    if (post.film) {
+      const button = element('button', {className: 'wide', textContent: '▶ Odtwórz film'});
+      image.onclick = button.onclick = () => playFilm(post, image, button);
+      card.append(button);
+    }
+  }
+  if (post.gallery) {
+    const count = typeof post.gallery === 'number' ? ' (' + post.gallery + ')' : '';
+    card.append(element('button', {className: 'wide', textContent: 'Pokaż całą galerię' + count, onclick: () => openGallery(post)}));
+  }
+  return card;
+}
+
+async function openGallery(post) {
+  const status = element('div', {className: 'status', textContent: 'Wczytuję…'});
+  const close = element('button', {className: 'close', textContent: '← Wróć', onclick: () => history.back()});
+  const box = element('section', {}, status);
+  main.querySelectorAll('video').forEach((video) => video.pause());
+  viewer.replaceChildren(element('header', {}, close, element('h2', {textContent: post.title}), star(post)), box);
+  viewer.hidden = false;
+  viewer.scrollTop = 0;
+  history.pushState({gallery: true}, '');
+
+  let address = post.link;
+  let found = 0;
+  const seenPages = new Set();
+  try {
+    while (address && !seenPages.has(address) && box.isConnected) {
+      seenPages.add(address);
+      const page = parsePage(await download(address));
+      for (const slide of page.querySelectorAll('.rsSlideContent')) {
+        const source = attr(slide, 'video source', 'src');
+        const image = attr(slide, 'img.rsImg', 'src') || attr(slide, 'img', 'src');
+        const caption = [...slide.querySelectorAll('h3, p')].map((node) => node.textContent.trim()).filter(Boolean).join('\n');
+        if (!source && !image && !caption) continue;
+        const item = element('article', {});
+        if (source) item.append(videoElement(resolve(source, address), resolve(attr(slide, 'video', 'poster'), address)));
+        else if (image) item.append(element('img', {src: resolve(image, address), loading: 'lazy', alt: ''}));
+        item.querySelectorAll('img, video').forEach((media) => recycleViewer.observe(media));
+        if (caption) item.append(element('p', {textContent: caption}));
+        box.insertBefore(item, status);
+        found += 1;
+      }
+      address = resolve(attr(page, '.gall_next_page a', 'href'), address);
+    }
+    console.log('galeria: ' + found + ' ' + post.link);
+    status.textContent = found ? 'Koniec galerii (' + found + ')' : 'Nie rozpoznałem tej galerii.';
+  } catch (error) {
+    console.log('galeria: błąd ' + error.message);
+    status.textContent = 'Nie udało się wczytać (' + error.message + ').';
+  }
+  if (!found) status.append(element('a', {className: 'wide', href: post.link, textContent: 'Otwórz w przeglądarce'}));
+}
+
+window.onpopstate = () => {
+  viewer.hidden = true;
+  [...viewer.children].forEach(drop);
+};
+
+async function loadMore() {
+  const feed = current?.feed;
+  if (!feed || feed.busy || feed.failed || !feed.more || (feed.paging && feed.loaded)) return;
+  const source = SOURCES[current.name];
+  const name = current.key;
+  feed.busy = true;
+  feed.status.textContent = 'Wczytuję…';
+  try {
+    const address = feed.list.url(feed.page, feed.cursors[feed.page]);
+    const result = source.parse(await download(address), address);
+    const fresh = result.posts.filter((post) => !feed.seen.has(postId(post)));
+    for (const post of fresh) {
+      feed.seen.add(postId(post));
+      feed.box.insertBefore(show(post), feed.status);
+    }
+    console.log(name + ': ' + fresh.length + ' ' + address);
+    feed.cursors[feed.page + 1] = result.cursor;
+    feed.busy = false;
+    if (feed.paging) {
+      feed.loaded = true;
+      feed.status.textContent = fresh.length ? '' : 'Nic tu nie ma';
+      drawPager(feed, result.more);
+      return;
+    }
+    feed.page += 1;
+    feed.more = result.more && fresh.length > 0;
+    feed.status.textContent = feed.more ? '' : (feed.seen.size ? 'Koniec' : 'Nic tu nie ma');
+    // Re-arm: the end may still be close after a short page.
+    nearEnd.unobserve(feed.status);
+    nearEnd.observe(feed.status);
+  } catch (error) {
+    console.log(name + ': błąd ' + error.message);
+    feed.busy = false;
+    feed.failed = true;
+    feed.status.textContent = 'Nie udało się wczytać (' + error.message + '). Dotknij, aby spróbować ponownie.';
+  }
+}
+
+function drawPager(feed, hasNext) {
+  const go = (page) => {
+    if (feed.busy) return;
+    feed.box.querySelectorAll('article').forEach(drop);
+    feed.pager.replaceChildren();
+    feed.seen.clear();
+    Object.assign(feed, {page, loaded: false, failed: false});
+    window.scrollTo(0, 0);
+    loadMore();
+  };
+  feed.pager.replaceChildren(
+    element('button', {textContent: '‹ Wstecz', disabled: feed.page === 1, onclick: () => go(feed.page - 1)}),
+    element('span', {textContent: 'Strona ' + feed.page}),
+    element('button', {textContent: 'Dalej ›', disabled: !hasNext, onclick: () => go(feed.page + 1)}));
+}
+
+function newFeed(list) {
+  const status = element('div', {className: 'status'});
+  const pager = element('div', {className: 'pager'});
+  const feed = {box: element('section', {}, status, pager), status, pager, list, page: 1, cursors: [], more: true,
+    paging, loaded: false, seen: new Set(), scroll: 0, busy: false, failed: false};
+  status.onclick = () => { feed.failed = false; loadMore(); };
+  return feed;
+}
+
+// Drops loaded lists, so they are built again with the current settings.
+function forgetFeeds() {
+  for (const key of Object.keys(feeds)) {
+    nearEnd.unobserve(feeds[key].status);
+    drop(feeds[key].box);
+    delete feeds[key];
+  }
+}
+
+function favoritesBox() {
+  const box = element('section', {}, ...favorites.map(show));
+  if (!favorites.length) box.append(element('div', {className: 'status', textContent: 'Dotknij ☆ przy obrazku, żeby go tu zapisać.'}));
+  return box;
+}
+
+function settingsBox() {
+  const box = element('section', {className: 'settings'});
+  const redraw = () => {
+    store('order', order);
+    store('hidden', [...hidden]);
+    const mode = element('input', {type: 'checkbox', checked: paging});
+    mode.onchange = () => {
+      paging = mode.checked;
+      store('paging', paging);
+      forgetFeeds();
+    };
+    box.replaceChildren(element('div', {className: 'row'}, element('label', {}, mode, 'Strony zamiast przewijania bez końca')),
+      ...order.map((name, index) => {
+      const visible = element('input', {type: 'checkbox', checked: !hidden.has(name)});
+      visible.onchange = () => {
+        if (visible.checked) hidden.delete(name);
+        else hidden.add(name);
+        redraw();
+        drawTabs();
+      };
+      const move = (step) => {
+        [order[index], order[index + step]] = [order[index + step], order[index]];
+        redraw();
+        drawTabs();
+      };
+      return element('div', {className: 'row'},
+        element('label', {}, visible, name),
+        element('button', {textContent: '↑', disabled: index === 0, onclick: () => move(-1)}),
+        element('button', {textContent: '↓', disabled: index === order.length - 1, onclick: () => move(1)}));
+      }));
+  };
+  redraw();
+  return box;
+}
+
+function drawTabs() {
+  const tab = (name) => element('button', {textContent: name, className: name === current?.name ? 'on' : '', onclick: () => open(name)});
+  tabs.replaceChildren(...order.filter((name) => !hidden.has(name)).map(tab));
+  fixed.replaceChildren(tab(FAVORITES), tab(SETTINGS));
+  tabs.querySelector('.on')?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+}
+
+// Shows a tab (and one of its lists). Opening what is already open reloads it.
+function open(name, listIndex) {
+  const source = SOURCES[name];
+  const index = source ? (listIndex ?? chosenList[name] ?? 0) % source.lists.length : 0;
+  const key = source ? name + '/' + source.lists[index].label : name;
+  const again = current?.key === key;
+  if (current?.feed) current.feed.scroll = window.scrollY;
+  for (const box of main.children) {
+    box.hidden = true;
+    box.querySelectorAll('video').forEach((video) => video.pause());
+  }
+  if (again && feeds[key]) {
+    nearEnd.unobserve(feeds[key].status);
+    drop(feeds[key].box);
+    delete feeds[key];
+  }
+  let box;
+  current = {name, key};
+  if (source) {
+    chosenList[name] = index;
+    store('lists', chosenList);
+    store('tab', name);
+    if (!feeds[key]) {
+      feeds[key] = newFeed(source.lists[index]);
+      main.append(feeds[key].box);
+      nearEnd.observe(feeds[key].status);
+    }
+    current.feed = feeds[key];
+    box = feeds[key].box;
+  } else {
+    main.querySelectorAll('.extra').forEach(drop);
+    box = name === FAVORITES ? favoritesBox() : settingsBox();
+    box.classList.add('extra');
+    main.append(box);
+  }
+  box.hidden = false;
+  sub.replaceChildren(...(source?.lists.length > 1 ? source.lists.map((list, position) => element('button', {
+    textContent: list.label, className: position === index ? 'on' : '', onclick: () => open(name, position)})) : []));
+  window.scrollTo(0, current.feed?.scroll || 0);
+  drawTabs();
+  loadMore();
+}
+
+// Dragging down while already at the top reloads the list.
+const pull = document.getElementById('pull');
+const PULL_DISTANCE = 110;
+let pullStart = null;
+let pulled = 0;
+document.addEventListener('touchstart', (event) => {
+  const usable = event.touches.length === 1 && window.scrollY <= 0 && viewer.hidden && current?.feed;
+  pullStart = usable ? {x: event.touches[0].clientX, y: event.touches[0].clientY} : null;
+  pulled = 0;
+}, {passive: true});
+document.addEventListener('touchmove', (event) => {
+  if (!pullStart) return;
+  const down = event.touches[0].clientY - pullStart.y;
+  const aside = Math.abs(event.touches[0].clientX - pullStart.x);
+  // A second finger (zoom) or a sideways move (tabs) is not a pull.
+  if (event.touches.length > 1 || aside > Math.abs(down)) pullStart = null;
+  pulled = pullStart ? down : 0;
+  pull.hidden = pulled < 30;
+  pull.textContent = pulled < PULL_DISTANCE ? '↓ Pociągnij, aby odświeżyć' : '↻ Puść, aby odświeżyć';
+}, {passive: true});
+for (const type of ['touchend', 'touchcancel']) {
+  document.addEventListener(type, () => {
+    const refresh = type === 'touchend' && pullStart && pulled >= PULL_DISTANCE;
+    pullStart = null;
+    pull.hidden = true;
+    // Opening the list that is already open reloads it.
+    if (refresh) open(current.name);
+  });
+}
+
+const saved = load('tab', '');
+open(SOURCES[saved] && !hidden.has(saved) ? saved : order.find((name) => !hidden.has(name)) || SETTINGS);
