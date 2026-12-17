@@ -210,6 +210,28 @@ const viewer = document.getElementById('viewer');
 const feeds = {};
 let current = null; // {name, key, feed?}
 
+// Posts that were in the middle of the screen are remembered; they are drawn dimmed the next time.
+const seenSet = new Set(load('seen', []));
+let seenTimer = 0;
+const watched = new IntersectionObserver((entries) => {
+  for (const {target, isIntersecting} of entries) {
+    if (isIntersecting && !seenSet.has(target.dataset.id)) {
+      seenSet.add(target.dataset.id);
+      seenTimer ||= setTimeout(() => {
+        seenTimer = 0;
+        store('seen', [...seenSet].slice(-4000));
+      }, 1500);
+    }
+  }
+}, {rootMargin: '-35% 0px -35% 0px'});
+
+// Where each list was left: the first post on screen. Used once after the app starts.
+const places = load('places', {});
+const startPlaces = {...places};
+
+// Lower case without diacritics, for searching.
+const plain = (value) => value.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
 // Videos start only on a tap; one that scrolls away is paused.
 const offScreen = new IntersectionObserver((entries) => {
   for (const entry of entries) {
@@ -277,6 +299,7 @@ const recycleViewer = recycler(viewer);
 
 // Removes cards for good: no observer or decoder keeps holding them.
 function drop(node) {
+  if (node.matches?.('article')) watched.unobserve(node);
   for (const media of node.querySelectorAll('img, video')) {
     recyclePage.unobserve(media);
     recycleViewer.unobserve(media);
@@ -288,17 +311,48 @@ function drop(node) {
   node.remove();
 }
 
+// Full screen is a fixed black layer in the page (the app hides the system bars), so it survives turning the phone.
+let bigPlayer = null;
+let anchor = null; // the card that was on screen and where, to come back to the same place
+function setBig(player) {
+  bigPlayer?.classList.remove('big');
+  bigPlayer = player;
+  player?.classList.add('big');
+  document.body.classList.toggle('big', !!player);
+  fetch('/fullscreen?on=' + (player ? 1 : 0)).catch(() => {});
+  // The layout may differ now (the phone was turned), so the card is put back where it was, not the old pixel offset.
+  if (!player && anchor) {
+    const {card, top} = anchor;
+    anchor = null;
+    for (const delay of [0, 120, 300, 600, 1000]) setTimeout(() => window.scrollBy(0, card.getBoundingClientRect().top - top), delay);
+  }
+}
+
 function videoElement(source, poster) {
   const video = element('video', {src: source, controls: true, muted, loop: true, playsInline: true,
     preload: poster ? 'none' : 'metadata'});
   if (poster) video.poster = poster;
   video.addEventListener('play', () => { video.muted = muted; });
+  video.setAttribute('controlsList', 'nofullscreen');
   offScreen.observe(video);
   const sound = element('button', {className: 'sound' + (muted ? ' off' : ''), title: 'Dźwięk'});
   sound.onclick = () => setMuted(!muted);
   // The player's own mute control switches all videos too.
   video.addEventListener('volumechange', () => { if (video.muted !== muted) setMuted(video.muted); });
-  return element('div', {className: 'player'}, video, sound);
+  const player = element('div', {className: 'player'}, video, sound);
+  const full = element('button', {className: 'full', title: 'Pełny ekran'});
+  full.onclick = () => {
+    if (bigPlayer) {
+      history.back();
+      return;
+    }
+    const card = player.closest('article');
+    anchor = card && {card, top: card.getBoundingClientRect().top};
+    history.pushState({big: true}, '');
+    setBig(player);
+  };
+  player.append(full);
+  return player;
 }
 
 // Sends the picture or film itself (or, for an embedded player, the link) through Android.
@@ -363,12 +417,18 @@ async function playFilm(post, poster, button) {
   }
 }
 
-function show(post) {
+function show(post, track = true) {
   const head = element('header', {});
   const heading = element('h2', {});
   if (post.title) heading.append(element('a', {textContent: post.title, href: post.link || '#'}));
   head.append(heading, shareButton(post), star(post));
   const card = element('article', {}, head);
+  card.dataset.id = postId(post);
+  card.dataset.title = plain(post.title || '');
+  if (track) {
+    if (seenSet.has(card.dataset.id)) card.classList.add('seen');
+    watched.observe(card);
+  }
   if (post.video) {
     const player = videoElement(post.video, post.image);
     recyclePage.observe(player.firstChild);
@@ -437,6 +497,10 @@ async function openGallery(post) {
 }
 
 window.onpopstate = () => {
+  if (bigPlayer) {
+    setBig(null);
+    return;
+  }
   viewer.hidden = true;
   [...viewer.children].forEach(drop);
 };
@@ -459,6 +523,15 @@ async function loadMore() {
     console.log(name + ': ' + fresh.length + ' ' + address);
     feed.cursors[feed.page + 1] = result.cursor;
     feed.busy = false;
+    if (feed.restore) {
+      const target = [...feed.box.querySelectorAll('article')].find((card) => card.dataset.id === feed.restore);
+      if (target) {
+        feed.restore = '';
+        alignTo(feed, target);
+      } else if (feed.page >= 8 || !result.more) {
+        feed.restore = '';
+      }
+    }
     if (feed.paging) {
       feed.loaded = true;
       feed.status.textContent = fresh.length ? '' : 'Nic tu nie ma';
@@ -471,6 +544,8 @@ async function loadMore() {
     // Re-arm: the end may still be close after a short page.
     nearEnd.unobserve(feed.status);
     nearEnd.observe(feed.status);
+    // Still looking for the remembered post: keep loading.
+    if (feed.restore) loadMore();
   } catch (error) {
     console.log(name + ': błąd ' + error.message);
     feed.busy = false;
@@ -495,11 +570,12 @@ function drawPager(feed, hasNext) {
     element('button', {textContent: 'Dalej ›', disabled: !hasNext, onclick: () => go(feed.page + 1)}));
 }
 
-function newFeed(list) {
+function newFeed(list, key) {
   const status = element('div', {className: 'status'});
   const pager = element('div', {className: 'pager'});
   const feed = {box: element('section', {}, status, pager), status, pager, list, page: 1, cursors: [], more: true,
-    paging, loaded: false, seen: new Set(), scroll: 0, busy: false, failed: false};
+    paging, loaded: false, seen: new Set(), scroll: 0, busy: false, failed: false, restore: paging ? '' : startPlaces[key] || ''};
+  delete startPlaces[key];
   status.onclick = () => { feed.failed = false; loadMore(); };
   return feed;
 }
@@ -514,8 +590,20 @@ function forgetFeeds() {
 }
 
 function favoritesBox() {
-  const box = element('section', {}, ...favorites.map(show));
-  if (!favorites.length) box.append(element('div', {className: 'status', textContent: 'Dotknij ☆ przy obrazku, żeby go tu zapisać.'}));
+  const box = element('section', {});
+  if (!favorites.length) {
+    box.append(element('div', {className: 'status', textContent: 'Dotknij ☆ przy obrazku, żeby go tu zapisać.'}));
+    return box;
+  }
+  const cards = favorites.map((post) => show(post, false));
+  const none = element('div', {className: 'status', textContent: 'Nic nie pasuje', hidden: true});
+  const search = element('input', {type: 'search', className: 'search', placeholder: 'Szukaj w ulubionych…'});
+  search.oninput = () => {
+    const query = plain(search.value.trim());
+    cards.forEach((card) => { card.hidden = !card.dataset.title.includes(query); });
+    none.hidden = cards.some((card) => !card.hidden);
+  };
+  box.append(search, ...cards, none);
   return box;
 }
 
@@ -563,6 +651,35 @@ function drawTabs() {
   tabs.querySelector('.on')?.scrollIntoView({block: 'nearest', inline: 'center'});
 }
 
+// Pictures above the target keep loading and moving it, so the position is corrected until it stays
+// put (or the finger touches the screen).
+let touched = false;
+document.addEventListener('touchstart', () => { touched = true; }, {passive: true, capture: true});
+function alignTo(feed, card, round = 0, steady = 0) {
+  if (round === 0) touched = false;
+  feed.aligning = round < 50 && steady < 6 && !touched && card.isConnected;
+  if (!feed.aligning) return;
+  const distance = card.getBoundingClientRect().top - 70;
+  if (Math.abs(distance) > 3) window.scrollBy(0, distance);
+  setTimeout(() => alignTo(feed, card, round + 1, Math.abs(distance) > 3 ? 0 : steady + 1), 350);
+}
+
+// Remembers the first post on screen, so the list can come back to it after the app is restarted.
+let placeTimer = 0;
+function rememberPlace() {
+  const feed = current?.feed;
+  if (!feed || feed.paging || feed.restore || feed.aligning) return;
+  const first = [...feed.box.querySelectorAll('article')].find((card) => card.getBoundingClientRect().bottom > 80);
+  if (window.scrollY < 150 || !first) delete places[current.key];
+  else places[current.key] = first.dataset.id;
+  store('places', places);
+}
+window.addEventListener('scroll', () => {
+  clearTimeout(placeTimer);
+  placeTimer = setTimeout(rememberPlace, 500);
+}, {passive: true});
+document.addEventListener('visibilitychange', () => { if (document.hidden) rememberPlace(); });
+
 // The bar slides away while scrolling down and returns on the way up.
 let lastScroll = 0;
 let waiting = false;
@@ -601,7 +718,7 @@ function open(name, listIndex) {
     store('lists', chosenList);
     store('tab', name);
     if (!feeds[key]) {
-      feeds[key] = newFeed(source.lists[index]);
+      feeds[key] = newFeed(source.lists[index], key);
       main.append(feeds[key].box);
       nearEnd.observe(feeds[key].status);
     }

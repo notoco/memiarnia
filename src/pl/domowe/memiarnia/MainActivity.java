@@ -3,6 +3,7 @@ package pl.domowe.memiarnia;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
@@ -45,12 +46,13 @@ public class MainActivity extends Activity {
     private static final String[] MEDIA = {"9cache.com", "demotywatoryfb.pl", "dmty.pl"};
 
     private WebView web;
+    private FrameLayout root;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
-        FrameLayout root = new FrameLayout(this);
+        root = new FrameLayout(this);
         root.setBackgroundColor(0xff08080a);
         root.addView(web);
         root.setOnApplyWindowInsetsListener((View view, WindowInsets insets) -> {
@@ -102,6 +104,17 @@ public class MainActivity extends Activity {
             web.goBack();
         } else {
             super.onBackPressed();
+        }
+    }
+
+    // A film in full screen: no system bars, and the phone may be turned.
+    private void setFullscreen(boolean on) {
+        if (on) {
+            getWindow().getInsetsController().hide(WindowInsets.Type.systemBars());
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR);
+        } else {
+            getWindow().getInsetsController().show(WindowInsets.Type.systemBars());
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         }
     }
 
@@ -231,6 +244,11 @@ public class MainActivity extends Activity {
             String path = uri.getPath();
             if ("/fetch".equals(path)) {
                 return download(uri.getQueryParameter("url"));
+            }
+            if ("/fullscreen".equals(path)) {
+                boolean on = "1".equals(uri.getQueryParameter("on"));
+                runOnUiThread(() -> setFullscreen(on));
+                return reply(200, "text/plain", new ByteArrayInputStream(new byte[0]));
             }
             if ("/share".equals(path)) {
                 String text = uri.getQueryParameter("text");

@@ -20,11 +20,13 @@ Prywatny czytnik serwisów z memami na Androida: same obrazki i filmy, bez rekla
 
 - galerie otwierane w aplikacji (Demotywatory, Mistrzowie),
 - udostępnianie samego pliku obrazka lub filmu,
-- ulubione zapisywane tylko w telefonie,
+- ulubione zapisywane tylko w telefonie, z wyszukiwaniem,
 - zmiana kolejności i ukrywanie serwisów,
 - przewijanie bez końca albo strony,
 - odświeżanie przeciągnięciem w dół,
 - filmy startują po dotknięciu, wspólny przełącznik dźwięku (po uruchomieniu aplikacji dźwięk jest zawsze wyłączony),
+- aplikacja pamięta, gdzie skończyłeś czytać listę, a wpisy już widziane są przyciemnione,
+- film można obejrzeć na pełnym ekranie, także po obrocie telefonu,
 - górny pasek chowa się przy przewijaniu w dół i wraca przy przewijaniu w górę.
 
 ## Instalacja
@@ -32,7 +34,7 @@ Prywatny czytnik serwisów z memami na Androida: same obrazki i filmy, bez rekla
 Android 11 lub nowszy. Pobierz APK z katalogu `release/` i zainstaluj, albo:
 
 ```bash
-adb install -r release/memiarnia-1.6.apk
+adb install -r release/memiarnia-1.7.apk
 ```
 
 ## Budowanie

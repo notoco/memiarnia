@@ -43,5 +43,5 @@ videos start on tap with one shared mute switch, pull to refresh, optional pages
 scrolling, sharing the picture or film file.
 
 ## State on 2026-12-16
-Version 1.6 (new top bar, simple sound icon, muted at start) is installed on the phone, committed and tagged `v1.6`. Note: `top` is a reserved browser name, do not use it as a variable.
+Version 1.7 (favorites search, remembered list position, dimmed seen posts, in-page full screen) is installed on the phone, committed and tagged `v1.7`. Full screen is a CSS layer plus a `/fullscreen` request that hides the system bars: Chromium's own fullscreen ended on rotation. Note: `top` is a reserved browser name, do not use it as a variable.
 Actually sending a shared file to someone has not been tried.
