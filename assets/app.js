@@ -203,6 +203,7 @@ let paging = load('paging', false);
 
 const tabs = document.getElementById('tabs');
 const fixed = document.getElementById('fixed');
+const topBar = document.getElementById('top');
 const sub = document.getElementById('sub');
 const main = document.getElementById('feeds');
 const viewer = document.getElementById('viewer');
@@ -215,8 +216,8 @@ const offScreen = new IntersectionObserver((entries) => {
     if (!entry.isIntersecting) entry.target.pause();
   }
 });
-// The sound switch is shared by all videos and remembered.
-let muted = load('muted', false);
+// The sound switch is shared by all videos. It is always off when the app starts and is not remembered.
+let muted = true;
 document.addEventListener('play', (event) => {
   document.querySelectorAll('video').forEach((video) => { if (video !== event.target) video.pause(); });
 }, true);
@@ -240,13 +241,10 @@ async function download(address) {
 
 const postId = (post) => post.link || post.video || post.image;
 
-const soundIcon = () => muted ? '🔇' : '🔊';
-
 function setMuted(value) {
   muted = value;
-  store('muted', muted);
   document.querySelectorAll('video').forEach((video) => { video.muted = muted; });
-  document.querySelectorAll('.sound').forEach((button) => { button.textContent = soundIcon(); });
+  document.querySelectorAll('.sound').forEach((button) => button.classList.toggle('off', muted));
 }
 
 // Pictures and videos far from the screen are released and fetched again (from the cache) on return.
@@ -296,7 +294,7 @@ function videoElement(source, poster) {
   if (poster) video.poster = poster;
   video.addEventListener('play', () => { video.muted = muted; });
   offScreen.observe(video);
-  const sound = element('button', {className: 'sound', textContent: soundIcon()});
+  const sound = element('button', {className: 'sound' + (muted ? ' off' : ''), title: 'Dźwięk'});
   sound.onclick = () => setMuted(!muted);
   // The player's own mute control switches all videos too.
   video.addEventListener('volumechange', () => { if (video.muted !== muted) setMuted(video.muted); });
@@ -558,10 +556,27 @@ function settingsBox() {
 
 function drawTabs() {
   const tab = (name) => element('button', {textContent: name, className: name === current?.name ? 'on' : '', onclick: () => open(name)});
+  const icon = (name, label, kind) => element('button', {className: name === current?.name ? 'on' : '', title: label, onclick: () => open(name)},
+    element('span', {className: 'icon ' + kind}));
   tabs.replaceChildren(...order.filter((name) => !hidden.has(name)).map(tab));
-  fixed.replaceChildren(tab(FAVORITES), tab(SETTINGS));
-  tabs.querySelector('.on')?.scrollIntoView({block: 'nearest', inline: 'nearest'});
+  fixed.replaceChildren(icon(FAVORITES, 'Ulubione', 'star'), icon(SETTINGS, 'Ustawienia', 'sliders'));
+  tabs.querySelector('.on')?.scrollIntoView({block: 'nearest', inline: 'center'});
 }
+
+// The bar slides away while scrolling down and returns on the way up.
+let lastScroll = 0;
+let waiting = false;
+window.addEventListener('scroll', () => {
+  if (waiting) return;
+  waiting = true;
+  requestAnimationFrame(() => {
+    const now = window.scrollY;
+    if (now < 120 || now < lastScroll - 6) topBar.classList.remove('away');
+    else if (now > lastScroll + 6) topBar.classList.add('away');
+    lastScroll = now;
+    waiting = false;
+  });
+}, {passive: true});
 
 // Shows a tab (and one of its lists). Opening what is already open reloads it.
 function open(name, listIndex) {
@@ -602,6 +617,7 @@ function open(name, listIndex) {
   sub.replaceChildren(...(source?.lists.length > 1 ? source.lists.map((list, position) => element('button', {
     textContent: list.label, className: position === index ? 'on' : '', onclick: () => open(name, position)})) : []));
   window.scrollTo(0, current.feed?.scroll || 0);
+  topBar.classList.remove('away');
   drawTabs();
   loadMore();
 }

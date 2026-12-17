@@ -5,6 +5,7 @@ import android.content.ClipData;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -50,7 +51,7 @@ public class MainActivity extends Activity {
         super.onCreate(state);
         web = new WebView(this);
         FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(0xff101010);
+        root.setBackgroundColor(0xff08080a);
         root.addView(web);
         root.setOnApplyWindowInsetsListener((View view, WindowInsets insets) -> {
             view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
@@ -58,8 +59,11 @@ public class MainActivity extends Activity {
             return insets;
         });
         setContentView(root);
+        // The system bars blend into the page instead of showing a grey strip.
+        getWindow().setNavigationBarColor(Color.TRANSPARENT);
+        getWindow().setNavigationBarContrastEnforced(false);
 
-        web.setBackgroundColor(0xff101010);
+        web.setBackgroundColor(0xff08080a);
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
