@@ -1,7 +1,7 @@
 # Memiarnia
 
 Private Android app of the repo owner: an ad-free reader for 9GAG, Demotywatory, Joe Monster, Wiocha,
-Mistrzowie, Chamsko, Jbzd, Kwejk and Jeja. Written from scratch in one session on 2026-12-16.
+Mistrzowie, Chamsko, Jbzd, Kwejk, Jeja, Faktopedia, Memy.pl and Paczaizm. Written from scratch in one session on 2026-12-16.
 
 ## How to work with the owner
 - Always reply in Polish.
@@ -35,6 +35,8 @@ protocol (`Runtime.evaluate`). Remove the line and rebuild afterwards.
   Jeja then serves its desktop markup (`div.ob-left-box-images`).
 - Kwejk and Jeja: the next page address is read from the current page.
 - Joe Monster: no waiting room for pictures; film address is on the film page.
+- Memy.pl: the waiting room is drawn by scripts, so only the main page. Paczaizm: picture is in `data-lazy-src`.
+- Wykop was tried and dropped: its HTML pages are cached for hours and page 2 jumps weeks back; the API needs a key.
 - In-app galleries: Demotywatory and Mistrzowie (tested only on Demotywatory).
 
 ## Owner's wishes so far
@@ -42,6 +44,7 @@ In-app galleries, waiting rooms, local-only favorites, site order and hiding, no
 videos start on tap with one shared mute switch, pull to refresh, optional pages instead of endless
 scrolling, sharing the picture or film file.
 
-## State on 2026-12-16
+## State on 2026-12-18
+Version 1.8 adds Faktopedia, Memy.pl, Paczaizm and stops sideways wobble (`overflow-x: clip`, `overflow-wrap: anywhere`). Not `hidden` on html+body: body becomes the scroller and the sticky top bar, `window.scrollY`, pull to refresh and remembered places break.
 Version 1.7 (favorites search, remembered list position, dimmed seen posts, in-page full screen) is installed on the phone, committed and tagged `v1.7`. Full screen is a CSS layer plus a `/fullscreen` request that hides the system bars: Chromium's own fullscreen ended on rotation. Note: `top` is a reserved browser name, do not use it as a variable.
 Actually sending a shared file to someone has not been tried.

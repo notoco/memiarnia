@@ -39,7 +39,7 @@ public class MainActivity extends Activity {
             + "(KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36";
     private static final String[] SITES = {
             "9gag.com", "demotywatory.pl", "joemonster.org", "wiocha.pl", "mistrzowie.org", "chamsko.pl",
-            "jbzd.com.pl", "kwejk.pl", "jeja.pl",
+            "jbzd.com.pl", "kwejk.pl", "jeja.pl", "faktopedia.pl", "memy.pl", "paczaizm.pl",
     };
 
     // Hosts serving pictures and films, besides the sites themselves.

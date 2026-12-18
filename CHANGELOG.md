@@ -1,5 +1,9 @@
 # Zmiany
 
+## 1.8 (2026-12-18)
+- nowe serwisy: Faktopedia (główna, poczekalnia), Memy.pl i Paczaizm,
+- strona nie przesuwa się już na boki (długie słowa i linki są łamane).
+
 ## 1.7 (2026-12-17)
 - szukanie w ulubionych (bez względu na wielkość liter i polskie znaki),
 - pamiętanie miejsca na liście: po ponownym uruchomieniu aplikacja wraca do wpisu, na którym skończyłeś,

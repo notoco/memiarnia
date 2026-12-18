@@ -15,6 +15,9 @@ Prywatny czytnik serwisów z memami na Androida: same obrazki i filmy, bez rekla
 | Jbzd | Główna, Oczekujące |
 | Kwejk | Główna, Oczekujące |
 | Jeja | Główna, Poczekalnia, Filmy |
+| Faktopedia | Główna, Poczekalnia |
+| Memy.pl | Główna |
+| Paczaizm | Główna |
 
 ## Funkcje
 
@@ -34,7 +37,7 @@ Prywatny czytnik serwisów z memami na Androida: same obrazki i filmy, bez rekla
 Android 11 lub nowszy. Pobierz APK z katalogu `release/` i zainstaluj, albo:
 
 ```bash
-adb install -r release/memiarnia-1.7.apk
+adb install -r release/memiarnia-1.8.apk
 ```
 
 ## Budowanie

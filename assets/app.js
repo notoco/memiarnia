@@ -178,6 +178,35 @@ const SOURCES = {
     const image = attr(node, '.ob-left-images img', 'src');
     return image ? {title, link, image: absolute(image)} : null;
   }),
+
+  // Same engine as Demotywatory; the fact is written on the picture.
+  'Faktopedia': htmlSource([
+    paged('Główna', 'https://faktopedia.pl/', 'https://faktopedia.pl/page/'),
+    paged('Poczekalnia', 'https://faktopedia.pl/poczekalnia', 'https://faktopedia.pl/poczekalnia/page/'),
+  ], 'div.pic[data-pic_id]', (node, absolute) => {
+    const post = demotPost(node, absolute, 'img.pic', 'a.pic_wrapper');
+    return post && {...post, title: text(node, 'h1.picture a')};
+  }),
+
+  // The waiting room is drawn by scripts in the browser, so only the main page.
+  'Memy.pl': htmlSource([
+    paged('Główna', 'https://memy.pl/', 'https://memy.pl/?page='),
+  ], 'article', (node, absolute) => {
+    const image = attr(node, 'figure img', 'src');
+    if (!image) return null;
+    return {title: text(node, 'h2 a'), link: absolute(attr(node, 'h2 a', 'href')), image: absolute(image)};
+  }),
+
+  // WordPress; pictures load lazily, the real address is in data-lazy-src.
+  'Paczaizm': htmlSource([
+    paged('Główna', 'https://paczaizm.pl/', 'https://paczaizm.pl/page/'),
+  ], 'article[id^="post-"]', (node, absolute) => {
+    const picture = node.querySelector('.centerpic img[data-lazy-src]');
+    if (!picture) return null;
+    const title = picture.getAttribute('alt') || '';
+    return {title, link: absolute(attr(node, '.centerpic a', 'href')), image: absolute(picture.getAttribute('data-lazy-src'))};
+  }),
+
 };
 
 const FAVORITES = '★';
