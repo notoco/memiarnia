@@ -1,5 +1,11 @@
 # Zmiany
 
+## 1.10 (2026-12-19)
+- serwisy tekstowe: Anonimowe i Piekielni (główna, poczekalnia), cały tekst wpisu na karcie,
+- lista serwisów w panelu bocznym (przycisk ☰), na dole panelu ustawienia,
+- przycisk odświeżania na górnym pasku obok ulubionych,
+- w obejrzanych wpisach przyciemniony jest tylko nagłówek.
+
 ## 1.9 (2026-12-19)
 - przycisk odświeżania (↻) na pasku list: wczytuje listę od nowa i wraca na górę; pasek list mają teraz też serwisy z jedną listą.
 

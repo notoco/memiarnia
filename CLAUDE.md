@@ -1,7 +1,7 @@
 # Memiarnia
 
 Private Android app of the repo owner: an ad-free reader for 9GAG, Demotywatory, Joe Monster, Wiocha,
-Mistrzowie, Chamsko, Jbzd, Kwejk, Jeja, Faktopedia, Memy.pl and Paczaizm. Written from scratch in one session on 2026-12-16.
+Mistrzowie, Chamsko, Jbzd, Kwejk, Jeja, Faktopedia, Memy.pl, Paczaizm, Anonimowe and Piekielni (text). Written from scratch in one session on 2026-12-16.
 
 ## How to work with the owner
 - Always reply in Polish.
@@ -45,6 +45,7 @@ videos start on tap with one shared mute switch, pull to refresh, optional pages
 scrolling, sharing the picture or film file.
 
 ## State on 2026-12-19
+Version 1.10: text posts (`{title, link, text}`, `storyText()` keeps <br> breaks), Anonimowe and Piekielni; sites in a side panel (`#drawer`, closed through history so Back closes it) with Settings at its bottom; ↻ in the top bar replaced the settings icon; seen posts dim only the header.
 Version 1.9 adds a ↻ button at the end of the list bar (`#sub`); it calls `open(name, index)` again, which reloads from page 1 at the top.
 Version 1.8 adds Faktopedia, Memy.pl, Paczaizm and stops sideways wobble (`overflow-x: clip`, `overflow-wrap: anywhere`). Not `hidden` on html+body: body becomes the scroller and the sticky top bar, `window.scrollY`, pull to refresh and remembered places break.
 Version 1.7 (favorites search, remembered list position, dimmed seen posts, in-page full screen) is installed on the phone, committed and tagged `v1.7`. Full screen is a CSS layer plus a `/fullscreen` request that hides the system bars: Chromium's own fullscreen ended on rotation. Note: `top` is a reserved browser name, do not use it as a variable.

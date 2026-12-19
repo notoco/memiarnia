@@ -2,13 +2,21 @@
 
 // A source has lists (main page, waiting room...). A list is {label, url(page)} and the source
 // parses a downloaded page into {posts, more}.
-// A post is {title, link, image} or {title, link, video, image (poster)}, optionally with
+// A post is {title, link, image}, {title, link, video, image (poster)} or {title, link, text}, optionally with
 // gallery (number of pictures behind the link) or film (the video address is on the linked page).
 
 const attr = (node, selector, name) => node.querySelector(selector)?.getAttribute(name) || '';
 const text = (node, selector) => node.querySelector(selector)?.textContent.trim() || '';
 const resolve = (value, address) => value ? new URL(value, address).href : '';
 const parsePage = (body) => new DOMParser().parseFromString(body, 'text/html');
+
+// Text of a story: line breaks only where the page has <br>, other whitespace squeezed.
+function storyText(node) {
+  if (!node) return '';
+  const copy = node.cloneNode(true);
+  copy.querySelectorAll('br').forEach((br) => br.replaceWith('\u0001'));
+  return copy.textContent.replace(/\s+/g, ' ').replace(/ ?\u0001 ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
 
 function htmlSource(lists, selector, read) {
   return {
@@ -207,6 +215,25 @@ const SOURCES = {
     return {title, link: absolute(attr(node, '.centerpic a', 'href')), image: absolute(picture.getAttribute('data-lazy-src'))};
   }),
 
+  // Text sites: anonymous confessions and stories about rude people.
+  'Anonimowe': htmlSource([
+    paged('Główna', 'https://anonimowe.pl/', 'https://anonimowe.pl/'),
+    paged('Poczekalnia', 'https://anonimowe.pl/poczekalnia', 'https://anonimowe.pl/poczekalnia/'),
+  ], 'article.story.on-list', (node, absolute) => {
+    const story = storyText(node.querySelector(':scope > section'));
+    return story ? {title: text(node, 'h3 a'), link: absolute(attr(node, 'h3 a', 'href')), text: story} : null;
+  }),
+
+  'Piekielni': htmlSource([
+    paged('Główna', 'https://piekielni.pl/', 'https://piekielni.pl/page/'),
+    paged('Poczekalnia', 'https://piekielni.pl/poczekalnia', 'https://piekielni.pl/poczekalnia/page/'),
+  ], 'div.pic[id^="pic"]', (node, absolute) => {
+    const body = node.querySelector('.pic_image.type_text');
+    body?.querySelectorAll('p > span[style*="float"]').forEach((tag) => tag.remove()); // the story's tag
+    const story = storyText(body);
+    return story ? {title: text(node, 'h1.picture a'), link: absolute(attr(node, 'h1.picture a', 'href')), text: story} : null;
+  }),
+
 };
 
 const FAVORITES = '★';
@@ -230,7 +257,9 @@ const chosenList = load('lists', {});
 // true: separate pages with buttons; false: endless scrolling.
 let paging = load('paging', false);
 
-const tabs = document.getElementById('tabs');
+const siteName = document.getElementById('name');
+const drawer = document.getElementById('drawer');
+const sites = document.getElementById('sites');
 const fixed = document.getElementById('fixed');
 const topBar = document.getElementById('top');
 const sub = document.getElementById('sub');
@@ -391,7 +420,7 @@ function shareButton(post) {
     button.disabled = true;
     try {
       let media = post.video || post.image;
-      let query = '';
+      let query = media ? '' : 'text=' + encodeURIComponent(post.text.slice(0, 3000) + '\n\n' + post.link);
       if (post.film) {
         const page = parsePage(await download(post.link));
         media = resolve(attr(page, 'video source', 'src') || attr(page, 'video', 'src'), post.link);
@@ -453,12 +482,14 @@ function show(post, track = true) {
   head.append(heading, shareButton(post), star(post));
   const card = element('article', {}, head);
   card.dataset.id = postId(post);
-  card.dataset.title = plain(post.title || '');
+  card.dataset.title = plain((post.title || '') + ' ' + (post.text || ''));
   if (track) {
     if (seenSet.has(card.dataset.id)) card.classList.add('seen');
     watched.observe(card);
   }
-  if (post.video) {
+  if (post.text) {
+    card.append(element('p', {className: 'story', textContent: post.text}));
+  } else if (post.video) {
     const player = videoElement(post.video, post.image);
     recyclePage.observe(player.firstChild);
     card.append(player);
@@ -526,6 +557,10 @@ async function openGallery(post) {
 }
 
 window.onpopstate = () => {
+  if (!drawer.hidden) {
+    drawer.hidden = true;
+    return;
+  }
   if (bigPlayer) {
     setBig(null);
     return;
@@ -671,14 +706,33 @@ function settingsBox() {
   return box;
 }
 
+const LABELS = {[FAVORITES]: 'Ulubione', [SETTINGS]: 'Ustawienia'};
+
 function drawTabs() {
-  const tab = (name) => element('button', {textContent: name, className: name === current?.name ? 'on' : '', onclick: () => open(name)});
-  const icon = (name, label, kind) => element('button', {className: name === current?.name ? 'on' : '', title: label, onclick: () => open(name)},
+  // The side panel closes through history, so "back" closes it as well.
+  const tab = (name) => element('button', {textContent: name, className: name === current?.name ? 'on' : '', onclick: () => {
+    history.back();
+    open(name);
+  }});
+  const icon = (name, kind) => element('button', {className: name === current?.name ? 'on' : '', title: LABELS[name], onclick: () => open(name)},
     element('span', {className: 'icon ' + kind}));
-  tabs.replaceChildren(...order.filter((name) => !hidden.has(name)).map(tab));
-  fixed.replaceChildren(icon(FAVORITES, 'Ulubione', 'star'), icon(SETTINGS, 'Ustawienia', 'sliders'));
-  tabs.querySelector('.on')?.scrollIntoView({block: 'nearest', inline: 'center'});
+  const settings = tab(SETTINGS);
+  settings.textContent = LABELS[SETTINGS];
+  settings.classList.add('last');
+  sites.replaceChildren(...order.filter((name) => !hidden.has(name)).map(tab), settings);
+  siteName.textContent = LABELS[current?.name] || current?.name || '';
+  // Opening the list that is already open reloads it from the first page, at the top.
+  const reload = element('button', {title: 'Odśwież', disabled: !current?.feed, onclick: () => open(current.name)},
+    element('span', {className: 'icon reload'}));
+  fixed.replaceChildren(icon(FAVORITES, 'star'), reload);
 }
+
+document.getElementById('menu').onclick = () => {
+  drawer.hidden = false;
+  history.pushState({drawer: true}, '');
+  sites.querySelector('.on')?.scrollIntoView({block: 'nearest'});
+};
+drawer.onclick = (event) => { if (event.target === drawer) history.back(); };
 
 // Pictures above the target keep loading and moving it, so the position is corrected until it stays
 // put (or the finger touches the screen).
@@ -760,10 +814,8 @@ function open(name, listIndex) {
     main.append(box);
   }
   box.hidden = false;
-  // Opening the list that is already open reloads it from the first page, at the top.
-  const reload = element('button', {className: 'reload', textContent: '↻', title: 'Odśwież', onclick: () => open(name, index)});
-  sub.replaceChildren(...(source ? [...source.lists.map((list, position) => element('button', {
-    textContent: list.label, className: position === index ? 'on' : '', onclick: () => open(name, position)})), reload] : []));
+  sub.replaceChildren(...(source?.lists.length > 1 ? source.lists.map((list, position) => element('button', {
+    textContent: list.label, className: position === index ? 'on' : '', onclick: () => open(name, position)})) : []));
   window.scrollTo(0, current.feed?.scroll || 0);
   topBar.classList.remove('away');
   drawTabs();
@@ -776,7 +828,7 @@ const PULL_DISTANCE = 110;
 let pullStart = null;
 let pulled = 0;
 document.addEventListener('touchstart', (event) => {
-  const usable = event.touches.length === 1 && window.scrollY <= 0 && viewer.hidden && current?.feed;
+  const usable = event.touches.length === 1 && window.scrollY <= 0 && viewer.hidden && drawer.hidden && current?.feed;
   pullStart = usable ? {x: event.touches[0].clientX, y: event.touches[0].clientY} : null;
   pulled = 0;
 }, {passive: true});
@@ -784,7 +836,7 @@ document.addEventListener('touchmove', (event) => {
   if (!pullStart) return;
   const down = event.touches[0].clientY - pullStart.y;
   const aside = Math.abs(event.touches[0].clientX - pullStart.x);
-  // A second finger (zoom) or a sideways move (tabs) is not a pull.
+  // A second finger (zoom) or a sideways move is not a pull.
   if (event.touches.length > 1 || aside > Math.abs(down)) pullStart = null;
   pulled = pullStart ? down : 0;
   pull.hidden = pulled < 30;

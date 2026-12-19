@@ -40,6 +40,7 @@ public class MainActivity extends Activity {
     private static final String[] SITES = {
             "9gag.com", "demotywatory.pl", "joemonster.org", "wiocha.pl", "mistrzowie.org", "chamsko.pl",
             "jbzd.com.pl", "kwejk.pl", "jeja.pl", "faktopedia.pl", "memy.pl", "paczaizm.pl",
+            "anonimowe.pl", "piekielni.pl",
     };
 
     // Hosts serving pictures and films, besides the sites themselves.
