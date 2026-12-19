@@ -17,7 +17,11 @@ Mistrzowie, Chamsko, Jbzd, Kwejk, Jeja, Faktopedia, Memy.pl, Paczaizm, Anonimowe
 - Package `pl.domowe.memiarnia`, minSdk 30. Version is in `AndroidManifest.xml`.
 
 ## Releasing
-Update `CHANGELOG.md`, the version in `AndroidManifest.xml` and the APK name in `README.md` (install command and the download link), then commit and tag `vX.Y`.
+Update `CHANGELOG.md`, the version in `AndroidManifest.xml`, the APK name in the README install command and
+`fastlane/metadata/android/{pl-PL,en-US}/changelogs/<versionCode>.txt`, then commit and tag `vX.Y`.
+APKs are not in git (F-Droid's scanner refuses binaries): after the owner pushes, attach the signed APK with
+`gh release create vX.Y build/memiarnia.apk#memiarnia-X.Y.apk` (Obtainium reads GitHub Releases).
+F-Droid builds the tag itself with `UNSIGNED=1 ./build.sh` and signs with its own key.
 
 ## Build and install
 - `./build.sh` (aapt2, javac, d8, apksigner; no Gradle; JDK in `~/tools/jdk-21*`, SDK in `~/Android/Sdk`).
@@ -25,7 +29,6 @@ Update `CHANGELOG.md`, the version in `AndroidManifest.xml` and the APK name in 
 - Since 1.12 official builds are signed with the release key `~/.android-keys/memiarnia-release.jks`
   (password in `memiarnia-release.pass`; copy on the NAS). Never lose or commit it: another key means uninstalling.
   Without it `build.sh` falls back to a local `debug.keystore`.
-- `release/` holds the committed APK; put the new one there when committing a new version.
 
 ## Testing on the phone
 Add `WebView.setWebContentsDebuggingEnabled(true);` temporarily, then

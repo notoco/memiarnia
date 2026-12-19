@@ -3,6 +3,7 @@
 set -eu
 cd "$(dirname "$0")"
 JDK=${JDK:-$HOME/tools/jdk-21.0.12.1+1}
+# JDK and SDK can be set from outside, e.g. JDK=/usr/lib/jvm/java-17-openjdk-amd64 SDK=$ANDROID_HOME.
 SDK=${SDK:-$HOME/Android/Sdk}
 TOOLS=$SDK/build-tools/35.0.0
 ANDROID=$SDK/platforms/android-35/android.jar
@@ -14,9 +15,14 @@ javac --release 17 -classpath "$ANDROID" -d build/classes src/pl/domowe/memiarni
 "$TOOLS/d8" --min-api 30 --lib "$ANDROID" --output build/dex $(find build/classes -name '*.class')
 (cd build/dex && zip -q ../unsigned.apk classes.dex)
 "$TOOLS/zipalign" -f 4 build/unsigned.apk build/aligned.apk
-# The release key (outside the repository) signs official builds; anyone else gets a local debug key.
+# UNSIGNED=1 stops here (F-Droid signs the APK itself). Otherwise the release key (outside the repository)
+# signs official builds and anyone else gets a local debug key.
 KEYS=${KEYS:-$HOME/.android-keys}
-if [ -f "$KEYS/memiarnia-release.jks" ]; then
+if [ "${UNSIGNED:-0}" = 1 ]; then
+    cp build/aligned.apk build/memiarnia-unsigned.apk
+    echo "OK: $PWD/build/memiarnia-unsigned.apk"
+    exit 0
+elif [ -f "$KEYS/memiarnia-release.jks" ]; then
     "$TOOLS/apksigner" sign --ks "$KEYS/memiarnia-release.jks" --ks-pass "file:$KEYS/memiarnia-release.pass" \
         --out build/memiarnia.apk build/aligned.apk
 else

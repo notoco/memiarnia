@@ -14,8 +14,11 @@ no backend: it downloads the sites' pages on the phone and keeps favorites local
 
 ## Pobierz
 
-[**memiarnia-1.12.apk**](https://github.com/notoco/memiarnia/raw/master/release/memiarnia-1.12.apk) (Android 11 lub nowszy).
+APK najnowszej wersji: [**GitHub Releases**](https://github.com/notoco/memiarnia/releases/latest) (Android 11 lub nowszy).
 Zmiany w kolejnych wersjach: [CHANGELOG.md](CHANGELOG.md).
+
+Automatyczne aktualizacje: dodaj adres `https://github.com/notoco/memiarnia` w aplikacji
+[Obtainium](https://github.com/ImranR98/Obtainium).
 
 ## Serwisy
 
@@ -57,7 +60,7 @@ Zmiany w kolejnych wersjach: [CHANGELOG.md](CHANGELOG.md).
 Pobierz APK (link wyżej) i otwórz go w telefonie; Android poprosi o zgodę na instalację z tego źródła. Albo przez USB:
 
 ```bash
-adb install -r release/memiarnia-1.12.apk
+adb install -r memiarnia-1.12.apk
 ```
 
 ## Budowanie
@@ -68,6 +71,9 @@ Potrzebne: JDK 21 i Android SDK (platforma 35, build-tools 35.0.0). Bez Gradle.
 JDK=/ścieżka/do/jdk SDK=/ścieżka/do/sdk ./build.sh
 adb install -r build/memiarnia.apk
 ```
+
+`UNSIGNED=1 ./build.sh` tworzy niepodpisany `build/memiarnia-unsigned.apk` (tak buduje F-Droid).
+Opisy i zrzuty dla sklepów są w `fastlane/metadata/android/`.
 
 Oficjalne APK są podpisane kluczem wydań, którego nie ma w repozytorium. Bez niego `build.sh` tworzy lokalny
 `debug.keystore`, więc APK zbudowanego samodzielnie nie da się zainstalować na wersję z tego repozytorium (i odwrotnie)

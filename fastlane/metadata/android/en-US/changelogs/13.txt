@@ -1,0 +1,2 @@
+- export favorites and settings to a file and import them
+- APK signed with a new, permanent release key

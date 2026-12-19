@@ -1,0 +1,14 @@
+<p>Memiarnia brings Polish meme sites together in one place: pictures, films and text stories, without ads, ratings or comments. The app is about 40 KB and has no accounts, no tracking and no backend: it downloads the sites' pages on the phone and keeps favorites on the phone only.</p>
+<p><b>Sites:</b> 9GAG, Demotywatory, Joe Monster, Wiocha, Mistrzowie, Chamsko, Jbzd, Kwejk, Jeja, Faktopedia, Memy.pl, Paczaizm, Anonimowe and Piekielni (with their waiting rooms where they exist).</p>
+<p><b>Features:</b></p>
+<ul>
+<li>sites in a side panel, reorder and hide sites,</li>
+<li>endless scrolling or pages, pull or tap to refresh,</li>
+<li>double tap a picture for full screen with zoom,</li>
+<li>galleries open inside the app,</li>
+<li>films start on tap, one shared sound switch, full screen also after rotation,</li>
+<li>save pictures and films to the gallery, share the file itself,</li>
+<li>searchable favorites, export and import of favorites and settings,</li>
+<li>remembers where you stopped reading, dims the header of posts already seen.</li>
+</ul>
+<p>The content belongs to its authors and the sites. This is an unofficial project, not affiliated with any of the supported sites. The interface is in Polish.</p>

@@ -1,0 +1,2 @@
+- eksport ulubionych i ustawień do pliku oraz import z pliku
+- APK podpisany nowym, stałym kluczem wydań
