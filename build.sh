@@ -28,11 +28,11 @@ if [ "${UNSIGNED:-0}" = 1 ]; then
     echo "OK: $PWD/build/memiarnia-unsigned.apk"
     exit 0
 elif [ -f "$KEYS/memiarnia-release.jks" ]; then
-    "$TOOLS/apksigner" sign --ks "$KEYS/memiarnia-release.jks" --ks-pass "file:$KEYS/memiarnia-release.pass" \
+    "$TOOLS/apksigner" sign --alignment-preserved --v1-signing-enabled false --ks "$KEYS/memiarnia-release.jks" --ks-pass "file:$KEYS/memiarnia-release.pass" \
         --out build/memiarnia.apk build/aligned.apk
 else
     [ -f debug.keystore ] || keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
         -alias memiarnia -keyalg RSA -validity 10000 -dname CN=Memiarnia
-    "$TOOLS/apksigner" sign --ks debug.keystore --ks-pass pass:android --out build/memiarnia.apk build/aligned.apk
+    "$TOOLS/apksigner" sign --alignment-preserved --v1-signing-enabled false --ks debug.keystore --ks-pass pass:android --out build/memiarnia.apk build/aligned.apk
 fi
 echo "OK: $PWD/build/memiarnia.apk"
