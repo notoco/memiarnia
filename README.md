@@ -14,7 +14,7 @@ no backend: it downloads the sites' pages on the phone and keeps favorites local
 
 ## Pobierz
 
-[**memiarnia-1.11.apk**](https://github.com/notoco/memiarnia/raw/master/release/memiarnia-1.11.apk) (Android 11 lub nowszy).
+[**memiarnia-1.12.apk**](https://github.com/notoco/memiarnia/raw/master/release/memiarnia-1.12.apk) (Android 11 lub nowszy).
 Zmiany w kolejnych wersjach: [CHANGELOG.md](CHANGELOG.md).
 
 ## Serwisy
@@ -42,7 +42,7 @@ Zmiany w kolejnych wersjach: [CHANGELOG.md](CHANGELOG.md).
 - obrazek na pełnym ekranie po podwójnym dotknięciu, z powiększaniem,
 - zapisywanie obrazków i filmów w galerii telefonu (Obrazy/Memiarnia, Filmy/Memiarnia),
 - udostępnianie samego pliku obrazka lub filmu,
-- ulubione zapisywane tylko w telefonie, z wyszukiwaniem,
+- ulubione zapisywane tylko w telefonie, z wyszukiwaniem; eksport i import ulubionych i ustawień do pliku,
 - zmiana kolejności i ukrywanie serwisów,
 - przewijanie bez końca albo strony,
 - odświeżanie przeciągnięciem w dół albo przyciskiem ↻ na górnym pasku,
@@ -57,7 +57,7 @@ Zmiany w kolejnych wersjach: [CHANGELOG.md](CHANGELOG.md).
 Pobierz APK (link wyżej) i otwórz go w telefonie; Android poprosi o zgodę na instalację z tego źródła. Albo przez USB:
 
 ```bash
-adb install -r release/memiarnia-1.11.apk
+adb install -r release/memiarnia-1.12.apk
 ```
 
 ## Budowanie
@@ -69,10 +69,12 @@ JDK=/ścieżka/do/jdk SDK=/ścieżka/do/sdk ./build.sh
 adb install -r build/memiarnia.apk
 ```
 
-Klucz `debug.keystore` powstaje przy pierwszym budowaniu i nie jest w repozytorium. Zachowaj jego kopię:
-aktualizacja podpisana innym kluczem wymaga odinstalowania aplikacji, co kasuje ulubione.
-Dlatego APK zbudowanego samodzielnie nie da się zainstalować na wersję z tego repozytorium (i odwrotnie)
-bez odinstalowania.
+Oficjalne APK są podpisane kluczem wydań, którego nie ma w repozytorium. Bez niego `build.sh` tworzy lokalny
+`debug.keystore`, więc APK zbudowanego samodzielnie nie da się zainstalować na wersję z tego repozytorium (i odwrotnie)
+bez odinstalowania. Przed odinstalowaniem wyeksportuj ulubione (Ustawienia → Eksportuj).
+
+Odcisk SHA-256 certyfikatu oficjalnych wydań (od 1.12):
+`20:CF:02:D7:E2:CF:91:B7:E1:E4:32:8B:C7:3E:72:6D:E1:C5:AA:63:76:00:32:F7:E4:E5:D9:F9:06:FC:3B:A3`
 
 ## Struktura
 

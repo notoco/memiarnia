@@ -21,8 +21,10 @@ Update `CHANGELOG.md`, the version in `AndroidManifest.xml` and the APK name in 
 
 ## Build and install
 - `./build.sh` (aapt2, javac, d8, apksigner; no Gradle; JDK in `~/tools/jdk-21*`, SDK in `~/Android/Sdk`).
-- `adb install -r build/memiarnia.apk` – keeps favorites. `debug.keystore` is not in git and must be kept:
-  another key means uninstalling, which deletes the favorites.
+- `adb install -r build/memiarnia.apk` – keeps favorites.
+- Since 1.12 official builds are signed with the release key `~/.android-keys/memiarnia-release.jks`
+  (password in `memiarnia-release.pass`; copy on the NAS). Never lose or commit it: another key means uninstalling.
+  Without it `build.sh` falls back to a local `debug.keystore`.
 - `release/` holds the committed APK; put the new one there when committing a new version.
 
 ## Testing on the phone
@@ -45,6 +47,7 @@ videos start on tap with one shared mute switch, pull to refresh, optional pages
 scrolling, sharing the picture or film file.
 
 ## State on 2026-12-19
+Version 1.12: backup of favorites and settings (`Backup` JavascriptInterface: `save(json)` to Downloads, `pick()` opens a file and calls `restoreBackup(text)`); new release key.
 Version 1.11: double tap on a picture opens `#photo` (own pinch/drag/double-tap zoom, closed through history); save buttons (`saveButton` = `shareButton(post, 'save')`).
 Version 1.10: text posts (`{title, link, text}`, `storyText()` keeps <br> breaks), Anonimowe and Piekielni; sites in a side panel (`#drawer`, closed through history so Back closes it) with Settings at its bottom; ↻ in the top bar replaced the settings icon; seen posts dim only the header.
 Version 1.9 adds a ↻ button at the end of the list bar (`#sub`); it calls `open(name, index)` again, which reloads from page 1 at the top.

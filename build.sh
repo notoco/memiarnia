@@ -14,7 +14,14 @@ javac --release 17 -classpath "$ANDROID" -d build/classes src/pl/domowe/memiarni
 "$TOOLS/d8" --min-api 30 --lib "$ANDROID" --output build/dex $(find build/classes -name '*.class')
 (cd build/dex && zip -q ../unsigned.apk classes.dex)
 "$TOOLS/zipalign" -f 4 build/unsigned.apk build/aligned.apk
-[ -f debug.keystore ] || keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
-    -alias memiarnia -keyalg RSA -validity 10000 -dname CN=Memiarnia
-"$TOOLS/apksigner" sign --ks debug.keystore --ks-pass pass:android --out build/memiarnia.apk build/aligned.apk
+# The release key (outside the repository) signs official builds; anyone else gets a local debug key.
+KEYS=${KEYS:-$HOME/.android-keys}
+if [ -f "$KEYS/memiarnia-release.jks" ]; then
+    "$TOOLS/apksigner" sign --ks "$KEYS/memiarnia-release.jks" --ks-pass "file:$KEYS/memiarnia-release.pass" \
+        --out build/memiarnia.apk build/aligned.apk
+else
+    [ -f debug.keystore ] || keytool -genkeypair -keystore debug.keystore -storepass android -keypass android \
+        -alias memiarnia -keyalg RSA -validity 10000 -dname CN=Memiarnia
+    "$TOOLS/apksigner" sign --ks debug.keystore --ks-pass pass:android --out build/memiarnia.apk build/aligned.apk
+fi
 echo "OK: $PWD/build/memiarnia.apk"

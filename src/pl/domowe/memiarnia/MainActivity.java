@@ -14,6 +14,7 @@ import android.os.Environment;
 import android.provider.MediaStore;
 import android.view.View;
 import android.view.WindowInsets;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -27,12 +28,15 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLConnection;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.Map;
+import org.json.JSONObject;
 
 /**
  * One WebView showing the bundled page. The page lives on the fake origin app.local:
@@ -81,6 +85,8 @@ public class MainActivity extends Activity {
         settings.setBuiltInZoomControls(true);
         settings.setDisplayZoomControls(false);
         web.setWebViewClient(new Client());
+        // Only the app's own page runs in this WebView (sites are downloaded, never loaded), so the bridge is safe.
+        web.addJavascriptInterface(new Backup(), "Backup");
         web.loadUrl("https://" + HOST + "/index.html");
     }
 
@@ -110,6 +116,54 @@ public class MainActivity extends Activity {
             web.goBack();
         } else {
             super.onBackPressed();
+        }
+    }
+
+    private static final int PICK_BACKUP = 1;
+
+    // Favorites and settings to a file in Downloads and back.
+    private class Backup {
+        @JavascriptInterface
+        public void save(String json) {
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, "memiarnia-" + LocalDate.now() + ".json");
+            values.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+            String done;
+            try {
+                Uri item = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
+                if (item == null) {
+                    throw new IOException("insert");
+                }
+                try (OutputStream out = getContentResolver().openOutputStream(item)) {
+                    out.write(json.getBytes(StandardCharsets.UTF_8));
+                }
+                done = "Zapisano w Pobranych: " + values.getAsString(MediaStore.MediaColumns.DISPLAY_NAME);
+            } catch (IOException | RuntimeException exc) {
+                done = "Nie udało się zapisać kopii";
+            }
+            String text = done;
+            runOnUiThread(() -> Toast.makeText(MainActivity.this, text, Toast.LENGTH_LONG).show());
+        }
+
+        @JavascriptInterface
+        public void pick() {
+            Intent open = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+            runOnUiThread(() -> startActivityForResult(open, PICK_BACKUP));
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != PICK_BACKUP || result != RESULT_OK || data == null || data.getData() == null) {
+            return;
+        }
+        try (InputStream in = getContentResolver().openInputStream(data.getData())) {
+            String json = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            web.evaluateJavascript("restoreBackup(" + JSONObject.quote(json) + ")", null);
+        } catch (IOException | RuntimeException exc) {
+            Toast.makeText(this, "Nie udało się odczytać pliku", Toast.LENGTH_LONG).show();
         }
     }
 

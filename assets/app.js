@@ -789,7 +789,10 @@ function settingsBox() {
       store('paging', paging);
       forgetFeeds();
     };
-    box.replaceChildren(element('div', {className: 'row'}, element('label', {}, mode, 'Strony zamiast przewijania bez końca')),
+    const backup = element('div', {className: 'row backup'},
+      element('button', {textContent: 'Eksportuj ulubione i ustawienia', onclick: saveBackup}),
+      element('button', {textContent: 'Importuj z pliku', onclick: () => window.Backup?.pick()}));
+    box.replaceChildren(element('div', {className: 'row'}, element('label', {}, mode, 'Strony zamiast przewijania bez końca')), backup,
       ...order.map((name, index) => {
       const visible = element('input', {type: 'checkbox', checked: !hidden.has(name)});
       visible.onchange = () => {
@@ -814,6 +817,39 @@ function settingsBox() {
 }
 
 const LABELS = {[FAVORITES]: 'Ulubione', [SETTINGS]: 'Ustawienia'};
+
+// A copy of favorites and settings in a file (Downloads), to move them to another phone or a new install.
+function saveBackup() {
+  window.Backup?.save(JSON.stringify({app: 'memiarnia', version: 1, favorites, order, hidden: [...hidden], lists: chosenList, paging}));
+}
+
+// Called by the app with the chosen file's text. Favorites are added to the ones here, settings replaced.
+function restoreBackup(body) {
+  let data;
+  try {
+    data = JSON.parse(body);
+  } catch {
+    data = null;
+  }
+  if (data?.app !== 'memiarnia' || !Array.isArray(data.favorites)) {
+    alertLine('To nie jest plik z kopią Memiarni.');
+    return;
+  }
+  const known = new Set(favorites.map(postId));
+  const added = data.favorites.filter((post) => post && !known.has(postId(post)));
+  store('favorites', [...favorites, ...added]);
+  if (Array.isArray(data.order)) store('order', data.order);
+  if (Array.isArray(data.hidden)) store('hidden', data.hidden);
+  if (data.lists && typeof data.lists === 'object') store('lists', data.lists);
+  if (typeof data.paging === 'boolean') store('paging', data.paging);
+  sessionStorage.setItem('restored', String(added.length));
+  location.reload();
+}
+
+// A short message at the top of the settings, instead of a browser dialog.
+function alertLine(text) {
+  document.querySelector('.settings')?.prepend(element('div', {className: 'status', textContent: text}));
+}
 
 function drawTabs() {
   // The side panel closes through history, so "back" closes it as well.
@@ -959,5 +995,8 @@ for (const type of ['touchend', 'touchcancel']) {
   });
 }
 
+const restored = sessionStorage.getItem('restored');
+sessionStorage.removeItem('restored');
 const saved = load('tab', '');
-open(SOURCES[saved] && !hidden.has(saved) ? saved : order.find((name) => !hidden.has(name)) || SETTINGS);
+open(restored !== null ? SETTINGS : SOURCES[saved] && !hidden.has(saved) ? saved : order.find((name) => !hidden.has(name)) || SETTINGS);
+if (restored !== null) alertLine('Wczytano kopię. Dodane ulubione: ' + restored + '.');

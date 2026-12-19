@@ -1,5 +1,10 @@
 # Zmiany
 
+## 1.12 (2026-12-19)
+- eksport ulubionych i ustawień do pliku w Pobranych oraz import z pliku (Ustawienia),
+- APK podpisany nowym, stałym kluczem wydań. Wersji 1.11 i starszych nie da się zaktualizować do 1.12:
+  trzeba je odinstalować (ulubione z nich przepadają, bo nie miały eksportu). Od 1.12 aktualizacje działają normalnie.
+
 ## 1.11 (2026-12-19)
 - podwójne dotknięcie obrazka otwiera go na pełnym ekranie: powiększanie szczypaniem lub podwójnym dotknięciem, przesuwanie palcem,
 - zapisywanie obrazków i filmów w galerii telefonu (Obrazy/Memiarnia, Filmy/Memiarnia), także z galerii i pełnego ekranu.
