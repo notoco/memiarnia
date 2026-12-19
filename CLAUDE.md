@@ -18,7 +18,8 @@ Mistrzowie, Chamsko, Jbzd, Kwejk, Jeja, Faktopedia, Memy.pl, Paczaizm, Anonimowe
 
 ## Releasing
 Update `CHANGELOG.md`, the version in `AndroidManifest.xml`, the APK name in the README install command and
-`fastlane/metadata/android/{pl-PL,en-US}/changelogs/<versionCode>.txt`, then commit and tag `vX.Y`.
+`fastlane/metadata/android/{pl-PL,en-US}/changelogs/<versionCode>.txt`, then commit and tag with `git tag -a vX.Y -m "Memiarnia X.Y"`
+(annotated: the owner pushes with `--follow-tags`, which skips lightweight tags).
 APKs are not in git (F-Droid's scanner refuses binaries): after the owner pushes, attach the signed APK with
 `gh release create vX.Y build/memiarnia.apk#memiarnia-X.Y.apk` (Obtainium reads GitHub Releases).
 F-Droid builds the tag itself with `UNSIGNED=1 ./build.sh` and signs with its own key.
