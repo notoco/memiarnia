@@ -20,9 +20,15 @@ Mistrzowie, Chamsko, Jbzd, Kwejk, Jeja, Faktopedia, Memy.pl, Paczaizm, Anonimowe
 Update `CHANGELOG.md`, the version in `AndroidManifest.xml`, the APK name in the README install command and
 `fastlane/metadata/android/{pl-PL,en-US}/changelogs/<versionCode>.txt`, then commit and tag with `git tag -a vX.Y -m "Memiarnia X.Y"`
 (annotated: the owner pushes with `--follow-tags`, which skips lightweight tags).
-APKs are not in git (F-Droid's scanner refuses binaries): after the owner pushes, attach the signed APK with
-`gh release create vX.Y build/memiarnia.apk#memiarnia-X.Y.apk` (Obtainium reads GitHub Releases).
-F-Droid builds the tag itself with `UNSIGNED=1 ./build.sh` and signs with its own key.
+APKs are not in git (F-Droid's scanner refuses binaries): after the owner pushes, build the signed APK from the tag
+and attach it as `memiarnia-X.Y.apk` (`cp build/memiarnia.apk build/memiarnia-X.Y.apk`,
+`gh release create vX.Y build/memiarnia-X.Y.apk`); Obtainium reads GitHub Releases.
+Reproducible build: F-Droid (Debian trixie, `openjdk-21-jdk-headless`) runs `UNSIGNED=1 ./build.sh` on the tag and
+ships our signed APK from Releases only if it equals theirs apart from the signature. So official builds must use
+Debian's JDK 21 (`build.sh` picks `/usr/lib/jvm/java-21-openjdk-amd64` when javac is there), build-tools 35.0.0,
+and the dex zip keeps a fixed time (`zip -X`). Metadata for fdroiddata: fork gitlab.com/eszemene/fdroiddata,
+branch `pl.domowe.memiarnia`. F-Droid wants 6 months of public history (public since 2026-12-19), so the merge
+request waits until about 2027-06.
 
 ## Build and install
 - `./build.sh` (aapt2, javac, d8, apksigner; no Gradle; JDK in `~/tools/jdk-21*`, SDK in `~/Android/Sdk`).

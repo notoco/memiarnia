@@ -2,8 +2,12 @@
 # Builds build/memiarnia.apk without Gradle: aapt2 -> javac -> d8 -> zipalign -> apksigner.
 set -eu
 cd "$(dirname "$0")"
-JDK=${JDK:-$HOME/tools/jdk-21.0.12.1+1}
-# JDK and SDK can be set from outside, e.g. JDK=/usr/lib/jvm/java-17-openjdk-amd64 SDK=$ANDROID_HOME.
+# Debian's JDK 21 is what F-Droid's build server (Debian trixie) uses, so official builds use it too:
+# the same compiler gives the same APK. JDK and SDK can be set from outside.
+DEBIAN_JDK=/usr/lib/jvm/java-21-openjdk-amd64
+if [ -z "${JDK:-}" ]; then
+    if [ -x "$DEBIAN_JDK/bin/javac" ]; then JDK=$DEBIAN_JDK; else JDK=$HOME/tools/jdk-21.0.12.1+1; fi
+fi
 SDK=${SDK:-$HOME/Android/Sdk}
 TOOLS=$SDK/build-tools/35.0.0
 ANDROID=$SDK/platforms/android-35/android.jar
@@ -13,7 +17,8 @@ rm -rf build && mkdir -p build/classes build/dex
 "$TOOLS/aapt2" link -I "$ANDROID" --manifest AndroidManifest.xml -A assets -o build/unsigned.apk build/res.zip
 javac --release 17 -classpath "$ANDROID" -d build/classes src/pl/domowe/memiarnia/*.java
 "$TOOLS/d8" --min-api 30 --lib "$ANDROID" --output build/dex $(find build/classes -name '*.class')
-(cd build/dex && zip -q ../unsigned.apk classes.dex)
+# Fixed time and no extra attributes, so the same source always gives the same APK (reproducible build).
+(cd build/dex && TZ=UTC touch -t 198001010000 classes.dex && TZ=UTC zip -X -q ../unsigned.apk classes.dex)
 "$TOOLS/zipalign" -f 4 build/unsigned.apk build/aligned.apk
 # UNSIGNED=1 stops here (F-Droid signs the APK itself). Otherwise the release key (outside the repository)
 # signs official builds and anyone else gets a local debug key.
