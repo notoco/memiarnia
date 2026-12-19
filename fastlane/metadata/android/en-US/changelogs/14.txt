@@ -1,0 +1,2 @@
+- reproducible build: the same source always gives the same APK
+- app icon and store descriptions

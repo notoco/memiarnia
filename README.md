@@ -60,7 +60,7 @@ Automatyczne aktualizacje: dodaj adres `https://github.com/notoco/memiarnia` w a
 Pobierz APK (link wyżej) i otwórz go w telefonie; Android poprosi o zgodę na instalację z tego źródła. Albo przez USB:
 
 ```bash
-adb install -r memiarnia-1.12.apk
+adb install -r memiarnia-1.13.apk
 ```
 
 ## Budowanie

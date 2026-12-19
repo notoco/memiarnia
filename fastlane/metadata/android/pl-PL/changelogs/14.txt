@@ -1,0 +1,2 @@
+- powtarzalna kompilacja: z tego samego kodu powstaje zawsze ten sam APK
+- ikona i opisy aplikacji dla sklepów

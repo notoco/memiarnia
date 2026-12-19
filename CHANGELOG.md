@@ -1,5 +1,9 @@
 # Zmiany
 
+## 1.13 (2026-12-19)
+- powtarzalna kompilacja: z tego samego kodu powstaje zawsze ten sam APK (przygotowanie do F-Droid),
+- ikona i opisy aplikacji dla sklepów (fastlane).
+
 ## 1.12 (2026-12-19)
 - eksport ulubionych i ustawień do pliku w Pobranych oraz import z pliku (Ustawienia),
 - APK podpisany nowym, stałym kluczem wydań. Wersji 1.11 i starszych nie da się zaktualizować do 1.12:
