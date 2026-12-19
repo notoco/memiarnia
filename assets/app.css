@@ -100,3 +100,14 @@ article.seen p.story { color: #dcdce4; }
 #sites button.last.on { border-top-color: transparent; border-radius: 12px; }
 .icon.reload { -webkit-mask-image: url(icon-reload.svg); mask-image: url(icon-reload.svg); }
 #fixed button:disabled { opacity: 0.35; }
+
+/* Picture in full screen */
+#photo { position: fixed; inset: 0; z-index: 200; overflow: hidden; background: #000; touch-action: none; }
+#photo > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform-origin: 0 0; }
+#photo > header { position: absolute; top: 0; left: 0; right: 0; display: flex; justify-content: space-between;
+  background: linear-gradient(rgba(0, 0, 0, 0.7), transparent); }
+#photo .share { opacity: 0.9; width: 56px; }
+.save { width: 44px; height: 44px; flex: 0 0 auto; border: 0; background: no-repeat center / 22px url(save.svg); opacity: 0.6; }
+.save:disabled { animation: pulse 0.8s infinite alternate; }
+.save.failed { background-color: #5a1f1f; border-radius: 10px; }
+#photo .save { opacity: 0.9; width: 56px; }

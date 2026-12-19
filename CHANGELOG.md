@@ -1,5 +1,9 @@
 # Zmiany
 
+## 1.11 (2026-12-19)
+- podwójne dotknięcie obrazka otwiera go na pełnym ekranie: powiększanie szczypaniem lub podwójnym dotknięciem, przesuwanie palcem,
+- zapisywanie obrazków i filmów w galerii telefonu (Obrazy/Memiarnia, Filmy/Memiarnia), także z galerii i pełnego ekranu.
+
 ## 1.10 (2026-12-19)
 - serwisy tekstowe: Anonimowe i Piekielni (główna, poczekalnia), cały tekst wpisu na karcie,
 - lista serwisów w panelu bocznym (przycisk ☰), na dole panelu ustawienia,

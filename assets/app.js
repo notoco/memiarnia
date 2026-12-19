@@ -414,8 +414,11 @@ function videoElement(source, poster) {
 }
 
 // Sends the picture or film itself (or, for an embedded player, the link) through Android.
-function shareButton(post) {
-  const button = element('button', {className: 'share', title: 'Udostępnij'});
+// Share sends the file itself (or the text with its link); save puts the picture or film in the gallery.
+const saveButton = (post) => shareButton(post, 'save');
+
+function shareButton(post, action = 'share') {
+  const button = element('button', {className: action, title: action === 'save' ? 'Zapisz' : 'Udostępnij'});
   button.onclick = async () => {
     button.disabled = true;
     try {
@@ -426,10 +429,11 @@ function shareButton(post) {
         media = resolve(attr(page, 'video source', 'src') || attr(page, 'video', 'src'), post.link);
         if (!media) query = 'text=' + encodeURIComponent(post.link);
       }
-      const response = await fetch('/share?' + (query || 'url=' + encodeURIComponent(media)));
+      if (action === 'save' && !media) throw new Error('brak pliku');
+      const response = await fetch('/' + action + '?' + (action === 'share' && query ? query : 'url=' + encodeURIComponent(media)));
       const body = await response.text();
       if (!response.ok) throw new Error(body);
-      console.log('udostępnianie: ' + body);
+      console.log(action + ': ' + body);
       button.classList.remove('failed');
     } catch (error) {
       console.log('udostępnianie: błąd ' + error.message);
@@ -438,6 +442,99 @@ function shareButton(post) {
     button.disabled = false;
   };
   return button;
+}
+
+// Two taps on the same picture within a short time.
+function onDoubleTap(node, action) {
+  let last = 0;
+  node.addEventListener('click', () => {
+    const now = Date.now();
+    if (now - last < 320) {
+      last = 0;
+      action();
+    } else {
+      last = now;
+    }
+  });
+}
+
+// A picture in full screen: pinch or double tap to zoom, drag to move the zoomed picture.
+const photo = element('div', {id: 'photo', hidden: true});
+document.body.append(photo);
+let zoom = null;
+
+function paintZoom() {
+  const {picture, scale} = zoom;
+  // The zoomed picture may not leave a gap at the screen's edges.
+  zoom.x = Math.min(0, Math.max(innerWidth * (1 - scale), zoom.x));
+  zoom.y = Math.min(0, Math.max(innerHeight * (1 - scale), zoom.y));
+  picture.style.transform = 'translate(' + zoom.x + 'px, ' + zoom.y + 'px) scale(' + scale + ')';
+}
+
+function zoomAt(scale, pointX, pointY, from = zoom) {
+  const next = Math.min(6, Math.max(1, scale));
+  zoom.x = pointX - (pointX - from.x) * next / from.scale;
+  zoom.y = pointY - (pointY - from.y) * next / from.scale;
+  zoom.scale = next;
+  paintZoom();
+}
+
+function openPhoto(source) {
+  const picture = element('img', {src: source, alt: ''});
+  const close = element('button', {className: 'close', textContent: '← Wróć', onclick: () => history.back()});
+  photo.replaceChildren(picture, element('header', {}, close, element('span', {className: 'tools'}, saveButton({image: source}), shareButton({image: source}))));
+  photo.hidden = false;
+  zoom = {picture, scale: 1, x: 0, y: 0};
+  paintZoom();
+  history.pushState({photo: true}, '');
+}
+
+{
+  let start = null;
+  let lastTap = 0;
+  const middle = (touches) => ({x: (touches[0].clientX + touches[1].clientX) / 2, y: (touches[0].clientY + touches[1].clientY) / 2});
+  const spread = (touches) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+  photo.addEventListener('touchstart', (event) => {
+    if (event.target.closest('header')) return;
+    const touches = event.touches;
+    start = {...zoom, moved: false, touchX: touches[0].clientX, touchY: touches[0].clientY};
+    if (touches.length === 2) Object.assign(start, {centre: middle(touches), distance: spread(touches)});
+  }, {passive: true});
+  photo.addEventListener('touchmove', (event) => {
+    if (!start) return;
+    event.preventDefault();
+    const touches = event.touches;
+    if (touches.length === 2 && start.distance) {
+      const centre = middle(touches);
+      const scale = start.scale * spread(touches) / start.distance;
+      // Zoom around the first centre of the fingers, then follow the fingers as they move.
+      zoomAt(scale, start.centre.x, start.centre.y, start);
+      zoom.x += centre.x - start.centre.x;
+      zoom.y += centre.y - start.centre.y;
+      paintZoom();
+      start.moved = true;
+    } else if (touches.length === 1 && !start.distance) {
+      const moveX = touches[0].clientX - start.touchX;
+      const moveY = touches[0].clientY - start.touchY;
+      if (Math.abs(moveX) + Math.abs(moveY) > 8) start.moved = true;
+      zoom.x = start.x + moveX;
+      zoom.y = start.y + moveY;
+      paintZoom();
+    }
+  }, {passive: false});
+  photo.addEventListener('touchend', (event) => {
+    if (!start || event.touches.length) return;
+    const tap = !start.moved && !start.distance;
+    if (tap && Date.now() - lastTap < 320) {
+      lastTap = 0;
+      if (zoom.scale > 1.05) Object.assign(zoom, {scale: 1, x: 0, y: 0});
+      else zoomAt(2.5, start.touchX, start.touchY);
+      paintZoom();
+    } else if (tap) {
+      lastTap = Date.now();
+    }
+    start = null;
+  });
 }
 
 function star(post) {
@@ -479,7 +576,7 @@ function show(post, track = true) {
   const head = element('header', {});
   const heading = element('h2', {});
   if (post.title) heading.append(element('a', {textContent: post.title, href: post.link || '#'}));
-  head.append(heading, shareButton(post), star(post));
+  head.append(heading, ...(post.text ? [] : [saveButton(post)]), shareButton(post), star(post));
   const card = element('article', {}, head);
   card.dataset.id = postId(post);
   card.dataset.title = plain((post.title || '') + ' ' + (post.text || ''));
@@ -497,6 +594,7 @@ function show(post, track = true) {
     const image = element('img', {src: post.image, loading: 'lazy', alt: ''});
     recyclePage.observe(image);
     card.append(image);
+    if (!post.gallery && !post.film) onDoubleTap(image, () => openPhoto(post.image));
     if (post.gallery) image.onclick = () => openGallery(post);
     if (post.film) {
       const button = element('button', {className: 'wide', textContent: '▶ Odtwórz film'});
@@ -535,12 +633,16 @@ async function openGallery(post) {
         if (!source && !image && !caption) continue;
         const item = element('article', {});
         if (source) item.append(videoElement(resolve(source, address), resolve(attr(slide, 'video', 'poster'), address)));
-        else if (image) item.append(element('img', {src: resolve(image, address), loading: 'lazy', alt: ''}));
+        else if (image) {
+          const picture = element('img', {src: resolve(image, address), loading: 'lazy', alt: ''});
+          onDoubleTap(picture, () => openPhoto(picture.src));
+          item.append(picture);
+        }
         item.querySelectorAll('img, video').forEach((media) => recycleViewer.observe(media));
         if (caption) item.append(element('p', {textContent: caption}));
         if (source || image) {
           const media = source ? {video: resolve(source, address)} : {image: resolve(image, address)};
-          item.prepend(element('header', {}, element('h2', {textContent: caption ? '' : String(found + 1)}), shareButton(media)));
+          item.prepend(element('header', {}, element('h2', {textContent: caption ? '' : String(found + 1)}), saveButton(media), shareButton(media)));
         }
         box.insertBefore(item, status);
         found += 1;
@@ -557,6 +659,11 @@ async function openGallery(post) {
 }
 
 window.onpopstate = () => {
+  if (!photo.hidden) {
+    photo.hidden = true;
+    photo.replaceChildren();
+    return;
+  }
   if (!drawer.hidden) {
     drawer.hidden = true;
     return;

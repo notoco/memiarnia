@@ -2,6 +2,7 @@ package pl.domowe.memiarnia;
 
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.graphics.Bitmap;
@@ -9,6 +10,8 @@ import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Environment;
+import android.provider.MediaStore;
 import android.view.View;
 import android.view.WindowInsets;
 import android.webkit.WebResourceRequest;
@@ -17,6 +20,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
@@ -25,6 +29,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLConnection;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.util.Map;
@@ -185,6 +190,59 @@ public class MainActivity extends Activity {
         }
     }
 
+    // Downloads a picture or film into the phone's gallery: Pictures/Memiarnia or Movies/Memiarnia.
+    private WebResourceResponse saveFile(String address) {
+        Uri item = null;
+        try {
+            URL url = new URL(address);
+            if (!"https".equals(url.getProtocol()) || !(within(url.getHost(), SITES) || within(url.getHost(), MEDIA))) {
+                return error("adres spoza listy");
+            }
+            HttpURLConnection connection = (HttpURLConnection) url.openConnection();
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(30000);
+            int status = connection.getResponseCode();
+            if (status != 200) {
+                return error("HTTP " + status);
+            }
+            String path = url.getPath();
+            String name = path.substring(path.lastIndexOf('/') + 1).replaceAll("[^A-Za-z0-9._-]", "_");
+            String type = URLConnection.guessContentTypeFromName(name);
+            if (type == null) {
+                type = connection.getContentType() == null ? "image/jpeg" : connection.getContentType().split(";")[0];
+            }
+            boolean film = type.startsWith("video/");
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, type);
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH,
+                    (film ? Environment.DIRECTORY_MOVIES : Environment.DIRECTORY_PICTURES) + "/Memiarnia");
+            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            Uri collection = film ? MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+                    : MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY);
+            item = getContentResolver().insert(collection, values);
+            if (item == null) {
+                return error("brak miejsca na plik");
+            }
+            try (InputStream body = connection.getInputStream();
+                 OutputStream out = getContentResolver().openOutputStream(item)) {
+                body.transferTo(out);
+            }
+            values.clear();
+            values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            getContentResolver().update(item, values, null, null);
+            String where = film ? "Filmy/Memiarnia" : "Obrazy/Memiarnia";
+            runOnUiThread(() -> Toast.makeText(this, "Zapisano w " + where, Toast.LENGTH_SHORT).show());
+            return reply(200, "text/plain", new ByteArrayInputStream((type + " " + name).getBytes()));
+        } catch (IOException | RuntimeException exc) {
+            if (item != null) {
+                getContentResolver().delete(item, null, null);
+            }
+            runOnUiThread(() -> Toast.makeText(this, "Nie udało się zapisać", Toast.LENGTH_SHORT).show());
+            return error(exc.getClass().getSimpleName());
+        }
+    }
+
     // Messengers treat WebP as a sticker or refuse it, so still WebP pictures are sent as JPEG.
     private static File asJpeg(File file) throws IOException {
         if (!file.getName().toLowerCase().endsWith(".webp")) {
@@ -250,6 +308,9 @@ public class MainActivity extends Activity {
                 boolean on = "1".equals(uri.getQueryParameter("on"));
                 runOnUiThread(() -> setFullscreen(on));
                 return reply(200, "text/plain", new ByteArrayInputStream(new byte[0]));
+            }
+            if ("/save".equals(path)) {
+                return saveFile(uri.getQueryParameter("url"));
             }
             if ("/share".equals(path)) {
                 String text = uri.getQueryParameter("text");

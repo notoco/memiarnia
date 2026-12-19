@@ -14,7 +14,7 @@ no backend: it downloads the sites' pages on the phone and keeps favorites local
 
 ## Pobierz
 
-[**memiarnia-1.10.apk**](https://github.com/notoco/memiarnia/raw/master/release/memiarnia-1.10.apk) (Android 11 lub nowszy).
+[**memiarnia-1.11.apk**](https://github.com/notoco/memiarnia/raw/master/release/memiarnia-1.11.apk) (Android 11 lub nowszy).
 Zmiany w kolejnych wersjach: [CHANGELOG.md](CHANGELOG.md).
 
 ## Serwisy
@@ -39,6 +39,8 @@ Zmiany w kolejnych wersjach: [CHANGELOG.md](CHANGELOG.md).
 ## Funkcje
 
 - galerie otwierane w aplikacji (Demotywatory, Mistrzowie),
+- obrazek na pełnym ekranie po podwójnym dotknięciu, z powiększaniem,
+- zapisywanie obrazków i filmów w galerii telefonu (Obrazy/Memiarnia, Filmy/Memiarnia),
 - udostępnianie samego pliku obrazka lub filmu,
 - ulubione zapisywane tylko w telefonie, z wyszukiwaniem,
 - zmiana kolejności i ukrywanie serwisów,
@@ -55,7 +57,7 @@ Zmiany w kolejnych wersjach: [CHANGELOG.md](CHANGELOG.md).
 Pobierz APK (link wyżej) i otwórz go w telefonie; Android poprosi o zgodę na instalację z tego źródła. Albo przez USB:
 
 ```bash
-adb install -r release/memiarnia-1.10.apk
+adb install -r release/memiarnia-1.11.apk
 ```
 
 ## Budowanie

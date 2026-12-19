@@ -12,7 +12,7 @@ Mistrzowie, Chamsko, Jbzd, Kwejk, Jeja, Faktopedia, Memy.pl, Paczaizm, Anonimowe
 - `assets/app.js` – all UI logic and the site parsers (`SOURCES`).
 - `assets/index.html`, `assets/app.css`, `assets/share.svg`.
 - `src/pl/domowe/memiarnia/MainActivity.java` – one WebView on the fake origin `app.local`;
-  `/fetch?url=` downloads listings from allowed hosts, `/share?url=|text=` opens Android's share sheet.
+  `/fetch?url=` downloads listings from allowed hosts, `/share?url=|text=` opens Android's share sheet, `/save?url=` puts the file in MediaStore (Pictures|Movies/Memiarnia, no permission on API 30+).
 - `src/pl/domowe/memiarnia/ShareProvider.java` – read-only access to the file being shared.
 - Package `pl.domowe.memiarnia`, minSdk 30. Version is in `AndroidManifest.xml`.
 
@@ -45,6 +45,7 @@ videos start on tap with one shared mute switch, pull to refresh, optional pages
 scrolling, sharing the picture or film file.
 
 ## State on 2026-12-19
+Version 1.11: double tap on a picture opens `#photo` (own pinch/drag/double-tap zoom, closed through history); save buttons (`saveButton` = `shareButton(post, 'save')`).
 Version 1.10: text posts (`{title, link, text}`, `storyText()` keeps <br> breaks), Anonimowe and Piekielni; sites in a side panel (`#drawer`, closed through history so Back closes it) with Settings at its bottom; ↻ in the top bar replaced the settings icon; seen posts dim only the header.
 Version 1.9 adds a ↻ button at the end of the list bar (`#sub`); it calls `open(name, index)` again, which reloads from page 1 at the top.
 Version 1.8 adds Faktopedia, Memy.pl, Paczaizm and stops sideways wobble (`overflow-x: clip`, `overflow-wrap: anywhere`). Not `hidden` on html+body: body becomes the scroller and the sticky top bar, `window.scrollY`, pull to refresh and remembered places break.
