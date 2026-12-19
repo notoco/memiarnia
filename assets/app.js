@@ -760,8 +760,10 @@ function open(name, listIndex) {
     main.append(box);
   }
   box.hidden = false;
-  sub.replaceChildren(...(source?.lists.length > 1 ? source.lists.map((list, position) => element('button', {
-    textContent: list.label, className: position === index ? 'on' : '', onclick: () => open(name, position)})) : []));
+  // Opening the list that is already open reloads it from the first page, at the top.
+  const reload = element('button', {className: 'reload', textContent: '↻', title: 'Odśwież', onclick: () => open(name, index)});
+  sub.replaceChildren(...(source ? [...source.lists.map((list, position) => element('button', {
+    textContent: list.label, className: position === index ? 'on' : '', onclick: () => open(name, position)})), reload] : []));
   window.scrollTo(0, current.feed?.scroll || 0);
   topBar.classList.remove('away');
   drawTabs();

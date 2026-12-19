@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.9 (2026-12-19)
+- przycisk odświeżania (↻) na pasku list: wczytuje listę od nowa i wraca na górę; pasek list mają teraz też serwisy z jedną listą.
+
 ## 1.8 (2026-12-18)
 - nowe serwisy: Faktopedia (główna, poczekalnia), Memy.pl i Paczaizm,
 - strona nie przesuwa się już na boki (długie słowa i linki są łamane).

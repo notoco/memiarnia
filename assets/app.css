@@ -89,3 +89,4 @@ main { overflow-x: clip; }
 #viewer { overflow-x: hidden; }
 h2, p, .wide { overflow-wrap: anywhere; }
 article img, article video { max-width: 100%; }
+#sub button.reload { flex: 0 0 auto; padding: 5px 14px; color: #ffb300; font-size: 17px; line-height: 1; }
