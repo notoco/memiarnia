@@ -1,6 +1,6 @@
 # Memiarnia
 
-Private Android app of the repo owner: an ad-free reader for 9GAG, Demotywatory, Joe Monster, Wiocha,
+Android app of the repo owner (public repo github.com/notoco/memiarnia since 2026-12-19): an ad-free reader for 9GAG, Demotywatory, Joe Monster, Wiocha,
 Mistrzowie, Chamsko, Jbzd, Kwejk, Jeja, Faktopedia, Memy.pl, Paczaizm, Anonimowe and Piekielni (text). Written from scratch in one session on 2026-12-16.
 
 ## How to work with the owner
@@ -17,7 +17,7 @@ Mistrzowie, Chamsko, Jbzd, Kwejk, Jeja, Faktopedia, Memy.pl, Paczaizm, Anonimowe
 - Package `pl.domowe.memiarnia`, minSdk 30. Version is in `AndroidManifest.xml`.
 
 ## Releasing
-Update `CHANGELOG.md`, the version in `AndroidManifest.xml` and the APK name in `README.md`, then commit and tag `vX.Y`.
+Update `CHANGELOG.md`, the version in `AndroidManifest.xml` and the APK name in `README.md` (install command and the download link), then commit and tag `vX.Y`.
 
 ## Build and install
 - `./build.sh` (aapt2, javac, d8, apksigner; no Gradle; JDK in `~/tools/jdk-21*`, SDK in `~/Android/Sdk`).

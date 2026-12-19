@@ -1,6 +1,21 @@
 # Memiarnia
 
-Prywatny czytnik serwisów z memami na Androida: obrazki, filmy i historie tekstowe, bez reklam i ocen.
+Lekki czytnik polskich serwisów z memami na Androida: obrazki, filmy i historie tekstowe w jednym miejscu,
+bez reklam, ocen i komentarzy. Aplikacja ma około 40 KB, nie ma kont, śledzenia ani własnego serwera:
+pobiera strony serwisów bezpośrednio z telefonu, a ulubione trzyma tylko w pamięci telefonu.
+
+*A lightweight, ad-free Android reader for Polish meme sites (and 9GAG). No accounts, no tracking,
+no backend: it downloads the sites' pages on the phone and keeps favorites locally.*
+
+<p>
+  <img src="docs/panel.jpg" width="260" alt="Panel boczny z listą serwisów">
+  <img src="docs/feed-text.jpg" width="260" alt="Lista wpisów tekstowych z Anonimowych">
+</p>
+
+## Pobierz
+
+[**memiarnia-1.10.apk**](https://github.com/notoco/memiarnia/raw/master/release/memiarnia-1.10.apk) (Android 11 lub nowszy).
+Zmiany w kolejnych wersjach: [CHANGELOG.md](CHANGELOG.md).
 
 ## Serwisy
 
@@ -37,7 +52,7 @@ Prywatny czytnik serwisów z memami na Androida: obrazki, filmy i historie tekst
 
 ## Instalacja
 
-Android 11 lub nowszy. Pobierz APK z katalogu `release/` i zainstaluj, albo:
+Pobierz APK (link wyżej) i otwórz go w telefonie; Android poprosi o zgodę na instalację z tego źródła. Albo przez USB:
 
 ```bash
 adb install -r release/memiarnia-1.10.apk
@@ -54,6 +69,8 @@ adb install -r build/memiarnia.apk
 
 Klucz `debug.keystore` powstaje przy pierwszym budowaniu i nie jest w repozytorium. Zachowaj jego kopię:
 aktualizacja podpisana innym kluczem wymaga odinstalowania aplikacji, co kasuje ulubione.
+Dlatego APK zbudowanego samodzielnie nie da się zainstalować na wersję z tego repozytorium (i odwrotnie)
+bez odinstalowania.
 
 ## Struktura
 
@@ -61,9 +78,19 @@ aktualizacja podpisana innym kluczem wymaga odinstalowania aplikacji, co kasuje 
 - `src/pl/domowe/memiarnia/MainActivity.java` – WebView, pobieranie stron, udostępnianie,
 - `src/pl/domowe/memiarnia/ShareProvider.java` – dostęp do udostępnianego pliku.
 
-Gdy serwis przebuduje stronę, trzeba poprawić jego parser.
+## Dodawanie serwisu
 
-Treści należą do ich autorów i serwisów. Aplikacja jest do użytku prywatnego.
+Każdy serwis to wpis w obiekcie `SOURCES` w `assets/app.js`: lista list (np. główna i poczekalnia) z adresami
+kolejnych stron oraz funkcja, która z pobranej strony wyciąga wpisy `{title, link, image}`, `{title, link, video, image}`
+albo `{title, link, text}`. Domenę serwisu trzeba też dopisać do `SITES` w `MainActivity.java` – aplikacja pobiera
+tylko z tych domen.
+
+Gdy serwis przebuduje stronę, trzeba poprawić jego parser. Zgłoszenia i poprawki mile widziane.
+
+## Uwagi
+
+Treści należą do ich autorów i serwisów. To nieoficjalny projekt do użytku prywatnego, niezwiązany z żadnym
+z obsługiwanych serwisów.
 
 ## Licencja
 
