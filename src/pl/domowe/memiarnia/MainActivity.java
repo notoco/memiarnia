@@ -8,6 +8,7 @@ import android.content.pm.ActivityInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
@@ -49,7 +50,7 @@ public class MainActivity extends Activity {
     private static final String[] SITES = {
             "9gag.com", "demotywatory.pl", "joemonster.org", "wiocha.pl", "mistrzowie.org", "chamsko.pl",
             "jbzd.com.pl", "kwejk.pl", "jeja.pl", "faktopedia.pl", "memy.pl", "paczaizm.pl",
-            "anonimowe.pl", "piekielni.pl",
+            "anonimowe.pl", "piekielni.pl", "imgflip.com", "lemmy.world",
     };
 
     // Hosts serving pictures and films, besides the sites themselves.
@@ -86,7 +87,7 @@ public class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         web.setWebViewClient(new Client());
         // Only the app's own page runs in this WebView (sites are downloaded, never loaded), so the bridge is safe.
-        web.addJavascriptInterface(new Backup(), "Backup");
+        web.addJavascriptInterface(new Bridge(), "App");
         web.loadUrl("https://" + HOST + "/index.html");
     }
 
@@ -121,8 +122,24 @@ public class MainActivity extends Activity {
 
     private static final int PICK_BACKUP = 1;
 
-    // Favorites and settings to a file in Downloads and back.
-    private class Backup {
+    // The page's way into the app: the backup file in Downloads and back, and the app's version.
+    private class Bridge {
+        @JavascriptInterface
+        public String version() {
+            try {
+                return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (Exception exc) {
+                return "";
+            }
+        }
+
+        // True on a network that may cost money (mobile data), for the data saving option.
+        @JavascriptInterface
+        public boolean metered() {
+            ConnectivityManager manager = getSystemService(ConnectivityManager.class);
+            return manager != null && manager.isActiveNetworkMetered();
+        }
+
         @JavascriptInterface
         public void save(String json) {
             ContentValues values = new ContentValues();
@@ -178,11 +195,21 @@ public class MainActivity extends Activity {
         }
     }
 
+    // Listings come from the sites; the GitHub API only tells whether a newer release exists.
     private static boolean allowed(URL url) {
         if (!"https".equals(url.getProtocol())) {
             return false;
         }
-        return within(url.getHost(), SITES);
+        return within(url.getHost(), SITES) || url.getHost().equals("api.github.com");
+    }
+
+    // Pictures and films that may be shared or saved: from the sites, their media hosts, and any Lemmy server
+    // (Lemmy posts keep pictures on the poster's own server, always under /pictrs/).
+    private static boolean media(URL url) {
+        if (!"https".equals(url.getProtocol())) {
+            return false;
+        }
+        return within(url.getHost(), SITES) || within(url.getHost(), MEDIA) || url.getPath().startsWith("/pictrs/image/");
     }
 
     private static boolean within(String host, String[] domains) {
@@ -205,7 +232,7 @@ public class MainActivity extends Activity {
     private WebResourceResponse shareFile(String address) {
         try {
             URL url = new URL(address);
-            if (!"https".equals(url.getProtocol()) || !(within(url.getHost(), SITES) || within(url.getHost(), MEDIA))) {
+            if (!media(url)) {
                 return error("adres spoza listy");
             }
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();
@@ -249,7 +276,7 @@ public class MainActivity extends Activity {
         Uri item = null;
         try {
             URL url = new URL(address);
-            if (!"https".equals(url.getProtocol()) || !(within(url.getHost(), SITES) || within(url.getHost(), MEDIA))) {
+            if (!media(url)) {
                 return error("adres spoza listy");
             }
             HttpURLConnection connection = (HttpURLConnection) url.openConnection();

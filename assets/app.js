@@ -51,6 +51,9 @@ function linkedSource(lists, selector, nextSelector, read) {
 const nineGag = (label, type) => ({label, url: (page, cursor) =>
   'https://9gag.com/v1/group-posts/group/default/type/' + type + (cursor ? '?' + cursor : '')});
 
+const lemmy = (label, community, sort) => linked(label,
+  'https://lemmy.world/api/v3/post/list?community_name=' + community + '%40lemmy.world&type_=All&limit=20&sort=' + sort);
+
 // Demotywatory and Mistrzowie run on the same engine.
 function demotPost(node, absolute, imageSelector, linkSelector) {
   const image = node.querySelector(imageSelector);
@@ -234,6 +237,38 @@ const SOURCES = {
     return story ? {title: text(node, 'h1.picture a'), link: absolute(attr(node, 'h1.picture a', 'href')), text: story} : null;
   }),
 
+  // Imgflip: the "fun" stream. GIFs come as MP4 films; very tall picture series ("Show More") are skipped.
+  'Imgflip': linkedSource([
+    linked('Popularne', 'https://imgflip.com/m/fun'),
+    linked('Najlepsze dnia', 'https://imgflip.com/m/fun?sort=top-1d'),
+    linked('Najnowsze', 'https://imgflip.com/m/fun?sort=latest'),
+  ], '.base-unit', 'a.pager-next', (node, absolute) => {
+    if (node.querySelector('.base-img-has-more')) return null;
+    const title = text(node, '.base-unit-title a');
+    const link = absolute(attr(node, '.base-unit-title a', 'href'));
+    const video = attr(node, 'video source', 'src');
+    if (video) return {title, link, video: absolute(video), image: absolute(attr(node, 'video', 'poster'))};
+    const image = attr(node, 'img.base-img', 'src') || attr(node, '.base-img', 'data-src');
+    return image ? {title, link, image: absolute(image)} : null;
+  }),
+
+  // Lemmy (an open Reddit-like network), through lemmy.world's public API: lemmyshitpost is its busiest meme
+  // community (a couple of posts an hour), memes is quieter.
+  // Only pictures kept by Lemmy itself (/pictrs/) are shown; the app can save and share only those.
+  'Lemmy': {
+    lists: [lemmy('Gorące', 'lemmyshitpost', 'Hot'), lemmy('Najlepsze dnia', 'lemmyshitpost', 'TopDay'), lemmy('Memes', 'memes', 'Hot')],
+    parse(body, address) {
+      const data = JSON.parse(body);
+      const posts = data.posts.filter(({post}) => !post.nsfw && post.url && /^image\//.test(post.url_content_type || '')
+        && new URL(post.url).pathname.startsWith('/pictrs/')).map(({post}) => ({
+        title: post.name,
+        link: post.ap_id || 'https://lemmy.world/post/' + post.id,
+        image: post.url,
+      }));
+      const first = address.replace(/&page_cursor=.*$/, '');
+      return {posts, more: Boolean(data.next_page), cursor: data.next_page ? first + '&page_cursor=' + data.next_page : ''};
+    },
+  },
 };
 
 const FAVORITES = '★';
@@ -256,6 +291,67 @@ let order = [...new Set([...load('order', []).filter((name) => SOURCES[name]), .
 const chosenList = load('lists', {});
 // true: separate pages with buttons; false: endless scrolling.
 let paging = load('paging', false);
+
+// Everything else the settings screen changes. New options get their default from here.
+const DEFAULTS = {
+  theme: 'dark', // dark, black, light
+  textSize: 1, // scale of titles
+  storySize: 1, // scale of the text of text posts (Anonimowe, Piekielni); pinching changes this one
+  compact: false, // cards without gaps and frames
+  seen: 'dim', // what happens to posts already seen: dim, hide, off
+  autoplay: false, // films start muted when they come on screen
+  words: '', // posts whose title or text has one of these words (comma separated) are not shown
+  start: '', // the tab opened at start; '' is the last one used
+  swipeRight: 'menu', // what a swipe to the right does: menu (side panel), favorite, share, save, off
+  swipeLeft: 'favorite', // what a card swiped to the left does: favorite, share, save, off
+  doubleTapZoom: true, // double tap on a picture opens it full screen
+  pinchText: true, // two fingers on a text post make all text bigger or smaller
+  pictures: true, // kinds of posts shown
+  films: true,
+  stories: true,
+  loop: true, // films start again at the end
+  keepSound: false, // the sound switch is remembered between starts (otherwise always off at start)
+  saveData: true, // on mobile data: no autoplay, films are not fetched ahead
+};
+const storedOptions = load('options', {});
+const options = {...DEFAULTS, ...storedOptions};
+// 1.14 test builds had one size for both, changed by pinching text posts: it belongs to the text.
+if (storedOptions.textSize && storedOptions.storySize === undefined) {
+  options.storySize = storedOptions.textSize;
+  options.textSize = 1;
+}
+// Options of 1.14 test builds, which were on/off switches.
+if (options.swipeMenu === false) options.swipeRight = 'off';
+if (options.swipeFavorite === false) options.swipeLeft = 'off';
+delete options.swipeMenu;
+delete options.swipeFavorite;
+
+function setOption(name, value) {
+  options[name] = value;
+  store('options', options);
+  applyOptions();
+}
+
+function applyOptions() {
+  document.body.dataset.theme = options.theme;
+  document.body.classList.toggle('compact', options.compact);
+  document.body.classList.toggle('no-seen', options.seen !== 'dim');
+  document.documentElement.style.setProperty('--text-scale', options.textSize);
+  document.documentElement.style.setProperty('--story-scale', options.storySize);
+}
+
+// On mobile data with data saving on, films wait for a tap and are not fetched ahead.
+const saving = () => options.saveData && !!window.App?.metered?.();
+
+// Kinds of posts: text, film (or a page with a film), picture (galleries too).
+const kindShown = (post) => post.text ? options.stories : post.video || post.film ? options.films : options.pictures;
+
+// Posts taken out by the "hide post" swipe; they do not come back.
+const removed = new Set(load('removed', []));
+
+// Words of the filter, without case and diacritics; a post matching one is skipped.
+const blockedWords = () => options.words.split(',').map((word) => plainText(word.trim())).filter(Boolean);
+const plainText = (value) => value.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 const siteName = document.getElementById('name');
 const drawer = document.getElementById('drawer');
@@ -288,7 +384,7 @@ const places = load('places', {});
 const startPlaces = {...places};
 
 // Lower case without diacritics, for searching.
-const plain = (value) => value.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const plain = plainText;
 
 // Videos start only on a tap; one that scrolls away is paused.
 const offScreen = new IntersectionObserver((entries) => {
@@ -296,8 +392,16 @@ const offScreen = new IntersectionObserver((entries) => {
     if (!entry.isIntersecting) entry.target.pause();
   }
 });
+// With autoplay on, a film that is mostly on screen starts by itself (with the shared sound setting).
+const autoPlayer = new IntersectionObserver((entries) => {
+  if (!options.autoplay || bigPlayer || saving()) return;
+  for (const {target, intersectionRatio} of entries) {
+    if (intersectionRatio >= 0.6 && target.paused) target.play().catch(() => {});
+  }
+}, {threshold: [0.6]});
+
 // The sound switch is shared by all videos. It is always off when the app starts and is not remembered.
-let muted = true;
+let muted = options.keepSound ? load('muted', true) : true;
 document.addEventListener('play', (event) => {
   document.querySelectorAll('video').forEach((video) => { if (video !== event.target) video.pause(); });
 }, true);
@@ -323,6 +427,7 @@ const postId = (post) => post.link || post.video || post.image;
 
 function setMuted(value) {
   muted = value;
+  if (options.keepSound) store('muted', muted);
   document.querySelectorAll('video').forEach((video) => { video.muted = muted; });
   document.querySelectorAll('.sound').forEach((button) => button.classList.toggle('off', muted));
 }
@@ -362,7 +467,10 @@ function drop(node) {
     recyclePage.unobserve(media);
     recycleViewer.unobserve(media);
     offScreen.unobserve(media);
-    if (media.tagName === 'VIDEO') media.pause();
+    if (media.tagName === 'VIDEO') {
+      media.pause();
+      autoPlayer.unobserve(media);
+    }
     media.removeAttribute('src');
     if (media.tagName === 'VIDEO') media.load();
   }
@@ -387,12 +495,13 @@ function setBig(player) {
 }
 
 function videoElement(source, poster) {
-  const video = element('video', {src: source, controls: true, muted, loop: true, playsInline: true,
-    preload: poster ? 'none' : 'metadata'});
+  const video = element('video', {src: source, controls: true, muted, loop: options.loop, playsInline: true,
+    preload: poster || saving() ? 'none' : 'metadata'});
   if (poster) video.poster = poster;
   video.addEventListener('play', () => { video.muted = muted; });
   video.setAttribute('controlsList', 'nofullscreen');
   offScreen.observe(video);
+  autoPlayer.observe(video);
   const sound = element('button', {className: 'sound' + (muted ? ' off' : ''), title: 'Dźwięk'});
   sound.onclick = () => setMuted(!muted);
   // The player's own mute control switches all videos too.
@@ -448,6 +557,7 @@ function shareButton(post, action = 'share') {
 function onDoubleTap(node, action) {
   let last = 0;
   node.addEventListener('click', () => {
+    if (!options.doubleTapZoom) return;
     const now = Date.now();
     if (now - last < 320) {
       last = 0;
@@ -548,6 +658,7 @@ function star(post) {
     favorites = saved() ? favorites.filter((item) => postId(item) !== postId(post)) : [post, ...favorites];
     store('favorites', favorites);
     paint();
+    return saved();
   };
   paint();
   return button;
@@ -672,9 +783,34 @@ window.onpopstate = () => {
     setBig(null);
     return;
   }
-  viewer.hidden = true;
-  [...viewer.children].forEach(drop);
+  if (!viewer.hidden) {
+    viewer.hidden = true;
+    [...viewer.children].forEach(drop);
+    return;
+  }
+  // Back from favorites or settings goes to the site they were opened from.
+  if (returnTo !== null) {
+    const name = returnTo;
+    returnTo = null;
+    open(SOURCES[name] && !hidden.has(name) ? name : order.find((site) => !hidden.has(site)) || SETTINGS);
+  }
 };
+
+// The site that favorites or settings were opened from. Not null means a history entry for them exists,
+// so Android's "back" returns to that site instead of leaving the app.
+let returnTo = null;
+function openExtra(name, fromDrawer) {
+  if (fromDrawer && returnTo === null) {
+    drawer.hidden = true;
+    history.replaceState({extra: true}, ''); // the drawer's entry becomes this one
+  } else if (fromDrawer) {
+    history.back(); // only the drawer's entry goes; its "back" closes the drawer
+  } else if (returnTo === null) {
+    history.pushState({extra: true}, '');
+  }
+  if (returnTo === null) returnTo = SOURCES[current?.name] ? current.name : '';
+  open(name);
+}
 
 async function loadMore() {
   const feed = current?.feed;
@@ -687,9 +823,16 @@ async function loadMore() {
     const address = feed.list.url(feed.page, feed.cursors[feed.page]);
     const result = source.parse(await download(address), address);
     const fresh = result.posts.filter((post) => !feed.seen.has(postId(post)));
+    const words = blockedWords();
+    let shown = 0;
     for (const post of fresh) {
       feed.seen.add(postId(post));
+      if (options.seen === 'hide' && seenSet.has(postId(post))) continue;
+      if (removed.has(postId(post)) || !kindShown(post)) continue;
+      const content = plain((post.title || '') + ' ' + (post.text || ''));
+      if (words.some((word) => content.includes(word))) continue;
       feed.box.insertBefore(show(post), feed.status);
+      shown += 1;
     }
     console.log(name + ': ' + fresh.length + ' ' + address);
     feed.cursors[feed.page + 1] = result.cursor;
@@ -705,7 +848,7 @@ async function loadMore() {
     }
     if (feed.paging) {
       feed.loaded = true;
-      feed.status.textContent = fresh.length ? '' : 'Nic tu nie ma';
+      feed.status.textContent = !fresh.length ? 'Nic tu nie ma' : shown ? '' : 'Na tej stronie wszystko już widziane albo odfiltrowane';
       drawPager(feed, result.more);
       return;
     }
@@ -778,22 +921,47 @@ function favoritesBox() {
   return box;
 }
 
+// Text sizes in the settings; one set by pinching is shown as its percent.
+function textSizes(current) {
+  const sizes = [['0.9', 'mały'], ['1', 'zwykły'], ['1.15', 'duży'], ['1.3', 'bardzo duży'], ['1.6', 'ogromny']];
+  if (!sizes.some(([value]) => Number(value) === current)) {
+    sizes.push([String(current), Math.round(current * 100) + '%']);
+    sizes.sort((a, b) => a[0] - b[0]);
+  }
+  return sizes;
+}
+
+// What a swipe can do to a card.
+const CARD_ACTIONS = [['favorite', 'dodaj do ulubionych'], ['share', 'udostępnij'], ['save', 'zapisz w galerii'],
+  ['hide', 'ukryj wpis na zawsze'], ['off', 'nic']];
+
+// Settings in folding sections; each change is stored at once.
+const openSections = new Set();
+
 function settingsBox() {
   const box = element('section', {className: 'settings'});
+  const section = (title, ...rows) => {
+    const details = element('details', {open: openSections.has(title)}, element('summary', {textContent: title}), ...rows);
+    details.ontoggle = () => { if (details.open) openSections.add(title); else openSections.delete(title); };
+    return details;
+  };
+  const check = (label, value, change) => {
+    const input = element('input', {type: 'checkbox', checked: value});
+    input.onchange = () => change(input.checked);
+    return element('div', {className: 'row'}, element('label', {}, input, label));
+  };
+  const choice = (label, value, choices, change) => {
+    const select = element('select', {}, ...choices.map(([key, text]) => element('option', {value: key, textContent: text, selected: key === value})));
+    select.onchange = () => change(select.value);
+    return element('div', {className: 'row'}, element('label', {}, element('span', {textContent: label}), select));
+  };
+  const action = (label, onclick) => element('button', {className: 'action', textContent: label, onclick});
+  const note = (text) => element('p', {className: 'note', textContent: text});
+
   const redraw = () => {
     store('order', order);
     store('hidden', [...hidden]);
-    const mode = element('input', {type: 'checkbox', checked: paging});
-    mode.onchange = () => {
-      paging = mode.checked;
-      store('paging', paging);
-      forgetFeeds();
-    };
-    const backup = element('div', {className: 'row backup'},
-      element('button', {textContent: 'Eksportuj ulubione i ustawienia', onclick: saveBackup}),
-      element('button', {textContent: 'Importuj z pliku', onclick: () => window.Backup?.pick()}));
-    box.replaceChildren(element('div', {className: 'row'}, element('label', {}, mode, 'Strony zamiast przewijania bez końca')), backup,
-      ...order.map((name, index) => {
+    const siteRows = order.map((name, index) => {
       const visible = element('input', {type: 'checkbox', checked: !hidden.has(name)});
       visible.onchange = () => {
         if (visible.checked) hidden.delete(name);
@@ -806,21 +974,117 @@ function settingsBox() {
         redraw();
         drawTabs();
       };
-      return element('div', {className: 'row'},
+      return element('div', {className: 'row site'},
         element('label', {}, visible, name),
         element('button', {textContent: '↑', disabled: index === 0, onclick: () => move(-1)}),
         element('button', {textContent: '↓', disabled: index === order.length - 1, onclick: () => move(1)}));
-      }));
+    });
+    const words = element('textarea', {className: 'words', rows: 2, value: options.words, placeholder: 'np. polityka, piłka nożna'});
+    words.onchange = () => {
+      setOption('words', words.value);
+      forgetFeeds();
+    };
+    const version = window.App?.version() || '?';
+    const update = element('div', {className: 'row note-row'});
+    box.replaceChildren(
+      section('Serwisy',
+        choice('Po uruchomieniu', options.start, [['', 'ostatnio otwarty'], ...order.filter((name) => !hidden.has(name)).map((name) => [name, name])],
+          (value) => setOption('start', value)),
+        check('Strony zamiast przewijania bez końca', paging, (value) => {
+          paging = value;
+          store('paging', paging);
+          forgetFeeds();
+        }),
+        note('Zaznacz, które serwisy mają być w panelu, i ułóż je strzałkami.'),
+        ...siteRows),
+      section('Wygląd',
+        choice('Motyw', options.theme, [['dark', 'ciemny'], ['black', 'czarny (AMOLED)'], ['light', 'jasny']], (value) => setOption('theme', value)),
+        choice('Rozmiar tytułów', String(options.textSize), textSizes(options.textSize),
+          (value) => setOption('textSize', Number(value))),
+        choice('Rozmiar tekstu wpisów', String(options.storySize), textSizes(options.storySize),
+          (value) => setOption('storySize', Number(value))),
+        note('Tekst wpisów (Anonimowe, Piekielni) powiększysz też, rozsuwając na nim palce.'),
+        check('Kompaktowe karty (bez odstępów i ramek)', options.compact, (value) => setOption('compact', value))),
+      section('Obejrzane wpisy',
+        choice('Wpisy już widziane', options.seen, [['dim', 'przyciemnij'], ['hide', 'ukryj'], ['off', 'bez zmian']], (value) => {
+          setOption('seen', value);
+          forgetFeeds();
+        }),
+        element('div', {className: 'row buttons'}, action('Wyczyść historię obejrzanych (' + seenSet.size + ')', () => {
+          seenSet.clear();
+          store('seen', []);
+          forgetFeeds();
+          redraw();
+          say('Historia obejrzanych wyczyszczona');
+        }))),
+      section('Co pokazywać',
+        check('Obrazki i galerie', options.pictures, (value) => { setOption('pictures', value); forgetFeeds(); }),
+        check('Filmy', options.films, (value) => { setOption('films', value); forgetFeeds(); }),
+        check('Teksty (Anonimowe, Piekielni)', options.stories, (value) => { setOption('stories', value); forgetFeeds(); }),
+        element('div', {className: 'row buttons'}, action('Przywróć ukryte wpisy (' + removed.size + ')', () => {
+          removed.clear();
+          store('removed', []);
+          forgetFeeds();
+          redraw();
+          say('Ukryte wpisy wrócą na listy');
+        }))),
+      section('Filmy',
+        check('Odtwarzaj automatycznie, gdy film jest na ekranie', options.autoplay, (value) => setOption('autoplay', value)),
+        check('Zapętlaj filmy', options.loop, (value) => setOption('loop', value)),
+        check('Pamiętaj włączony dźwięk po ponownym uruchomieniu', options.keepSound, (value) => {
+          setOption('keepSound', value);
+          store('muted', muted);
+        }),
+        check('Oszczędzaj dane komórkowe (filmy tylko po dotknięciu)', options.saveData, (value) => setOption('saveData', value)),
+        note('Bez pamiętania dźwięk po uruchomieniu jest zawsze wyłączony; włączasz go głośnikiem na filmie.')),
+      section('Filtr słów',
+        note('Wpisy, których tytuł lub tekst zawiera któreś z tych słów, nie będą pokazywane. Oddziel je przecinkami. Wielkość liter i polskie znaki nie mają znaczenia.'),
+        element('div', {className: 'row'}, words)),
+      section('Gesty',
+        choice('Przesunięcie w prawo', options.swipeRight, [['menu', 'panel z serwisami'], ...CARD_ACTIONS], (value) => setOption('swipeRight', value)),
+        choice('Przesunięcie w lewo', options.swipeLeft, CARD_ACTIONS, (value) => setOption('swipeLeft', value)),
+        note('Ulubione, udostępnianie i zapisywanie działają na kartę, którą przesuwasz. Przesunięcie trzeba zacząć kawałek od krawędzi ekranu, bo krawędzie należą do gestu „wstecz” Androida.'),
+        check('Podwójne dotknięcie obrazka otwiera pełny ekran', options.doubleTapZoom, (value) => setOption('doubleTapZoom', value)),
+        check('Rozsuwanie palcami na tekście (np. Anonimowe) zmienia rozmiar tekstu', options.pinchText, (value) => setOption('pinchText', value))),
+      section('Kopia',
+        note('Ulubione i wszystkie ustawienia w pliku w folderze Pobrane – na nowy telefon albo po ponownej instalacji.'),
+        element('div', {className: 'row buttons'},
+          action('Eksportuj ulubione i ustawienia', saveBackup),
+          action('Importuj z pliku', () => window.App?.pick()))),
+      section('O aplikacji',
+        note('Memiarnia ' + version + ' – lekki czytnik serwisów z memami, bez reklam i śledzenia.'),
+        element('div', {className: 'row buttons'},
+          action('Sprawdź aktualizacje', () => checkUpdate(update)),
+          element('a', {className: 'action', href: 'https://github.com/notoco/memiarnia', textContent: 'Strona projektu (GitHub)'})),
+        update));
   };
   redraw();
   return box;
+}
+
+// Compares this version with the latest release on GitHub.
+async function checkUpdate(line) {
+  line.textContent = 'Sprawdzam…';
+  try {
+    const release = JSON.parse(await download('https://api.github.com/repos/notoco/memiarnia/releases/latest'));
+    const latest = release.tag_name.replace(/^v/, '');
+    const mine = window.App?.version() || '0';
+    const newer = latest.split('.').map(Number).reduce((result, part, index) => result ?? (part === (Number(mine.split('.')[index]) || 0) ? null : part > (Number(mine.split('.')[index]) || 0)), null);
+    if (newer) {
+      line.replaceChildren('Jest nowa wersja ' + latest + '. ', element('a', {href: release.html_url, textContent: 'Pobierz z GitHuba'}));
+    } else {
+      line.textContent = 'Masz najnowszą wersję (' + mine + ').';
+    }
+  } catch (error) {
+    line.textContent = 'Nie udało się sprawdzić (' + error.message + ').';
+  }
 }
 
 const LABELS = {[FAVORITES]: 'Ulubione', [SETTINGS]: 'Ustawienia'};
 
 // A copy of favorites and settings in a file (Downloads), to move them to another phone or a new install.
 function saveBackup() {
-  window.Backup?.save(JSON.stringify({app: 'memiarnia', version: 1, favorites, order, hidden: [...hidden], lists: chosenList, paging}));
+  window.App?.save(JSON.stringify({app: 'memiarnia', version: 1, favorites, order, hidden: [...hidden], lists: chosenList, paging, options}));
 }
 
 // Called by the app with the chosen file's text. Favorites are added to the ones here, settings replaced.
@@ -842,6 +1106,7 @@ function restoreBackup(body) {
   if (Array.isArray(data.hidden)) store('hidden', data.hidden);
   if (data.lists && typeof data.lists === 'object') store('lists', data.lists);
   if (typeof data.paging === 'boolean') store('paging', data.paging);
+  if (data.options && typeof data.options === 'object') store('options', data.options);
   sessionStorage.setItem('restored', String(added.length));
   location.reload();
 }
@@ -854,10 +1119,20 @@ function alertLine(text) {
 function drawTabs() {
   // The side panel closes through history, so "back" closes it as well.
   const tab = (name) => element('button', {textContent: name, className: name === current?.name ? 'on' : '', onclick: () => {
-    history.back();
+    if (!SOURCES[name]) {
+      openExtra(name, true);
+      return;
+    }
+    // From favorites or settings their history entry goes too, together with the drawer's.
+    if (returnTo !== null) {
+      returnTo = null;
+      history.go(-2);
+    } else {
+      history.back();
+    }
     open(name);
   }});
-  const icon = (name, kind) => element('button', {className: name === current?.name ? 'on' : '', title: LABELS[name], onclick: () => open(name)},
+  const icon = (name, kind) => element('button', {className: name === current?.name ? 'on' : '', title: LABELS[name], onclick: () => openExtra(name)},
     element('span', {className: 'icon ' + kind}));
   const settings = tab(SETTINGS);
   settings.textContent = LABELS[SETTINGS];
@@ -870,11 +1145,9 @@ function drawTabs() {
   fixed.replaceChildren(icon(FAVORITES, 'star'), reload);
 }
 
-document.getElementById('menu').onclick = () => {
-  drawer.hidden = false;
-  history.pushState({drawer: true}, '');
-  sites.querySelector('.on')?.scrollIntoView({block: 'nearest'});
-};
+document.getElementById('menu').onclick = () => openDrawer();
+// A tap on the site's name goes back to the top of the list.
+siteName.onclick = () => window.scrollTo({top: 0, behavior: 'smooth'});
 drawer.onclick = (event) => { if (event.target === drawer) history.back(); };
 
 // Pictures above the target keep loading and moving it, so the position is corrected until it stays
@@ -965,6 +1238,154 @@ function open(name, listIndex) {
   loadMore();
 }
 
+// A short message at the bottom of the screen.
+const toast = element('div', {id: 'toast', hidden: true});
+document.body.append(toast);
+let toastTimer = 0;
+function say(text) {
+  toast.textContent = text;
+  toast.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, 1600);
+}
+
+function openDrawer() {
+  if (!drawer.hidden) return;
+  drawer.hidden = false;
+  history.pushState({drawer: true}, '');
+  sites.querySelector('.on')?.scrollIntoView({block: 'nearest'});
+}
+
+// The card's own button for what a swipe does (favorite, share, save), if the card has one.
+const cardButton = (card, kind) => kind === 'hide' ? card.dataset.id && !card.closest('.extra') && card
+  : ['favorite', 'share', 'save'].includes(kind) && card.querySelector(':scope > header .' + (kind === 'favorite' ? 'star' : kind));
+
+// Takes the post out of the list for good (it is skipped when the list is loaded again).
+function removePost(card) {
+  removed.add(card.dataset.id);
+  store('removed', [...removed].slice(-3000));
+  card.style.transition = 'transform 0.25s, opacity 0.25s';
+  card.style.transform = 'translateX(-100%)';
+  card.style.opacity = '0';
+  setTimeout(() => drop(card), 260);
+  say('Wpis ukryty');
+}
+
+// Sideways swipes: to the right opens the side panel, a card swiped to the left goes to favorites (or out).
+// A swipe must start away from the screen's edges, which belong to Android's "back" gesture,
+// and must be clearly sideways, so scrolling stays as it was.
+{
+  const EDGE = 28;
+  const DISTANCE = 90;
+  let swipe = null;
+  document.addEventListener('touchstart', (event) => {
+    swipe = null;
+    const touch = event.touches[0];
+    if (event.touches.length !== 1 || !drawer.hidden || !viewer.hidden || !photo.hidden || bigPlayer) return;
+    if (touch.clientX < EDGE || touch.clientX > innerWidth - EDGE) return;
+    if (event.target.closest('input, textarea, select, #top')) return;
+    // A film's control bar (seeking) at its bottom keeps its own sideways drag.
+    const player = event.target.closest('.player');
+    if (player && touch.clientY > player.getBoundingClientRect().bottom - 64) return;
+    swipe = {x: touch.clientX, y: touch.clientY, card: event.target.closest('article'), sideways: null, moved: 0};
+  }, {passive: true});
+  document.addEventListener('touchmove', (event) => {
+    if (!swipe || event.touches.length !== 1) return;
+    const moveX = event.touches[0].clientX - swipe.x;
+    const moveY = event.touches[0].clientY - swipe.y;
+    if (swipe.sideways === null && Math.abs(moveX) + Math.abs(moveY) > 12) {
+      swipe.sideways = Math.abs(moveX) > Math.abs(moveY) * 1.6;
+      if (!swipe.sideways) swipe = null;
+      return;
+    }
+    if (!swipe.sideways) return;
+    event.preventDefault();
+    swipe.moved = moveX;
+    const card = swipe.card;
+    if (card && cardButton(card, moveX > 0 ? options.swipeRight : options.swipeLeft)) {
+      card.classList.add('swiping');
+      const limit = innerWidth * 0.5;
+      card.style.transform = 'translateX(' + Math.max(-limit, Math.min(limit, moveX)) * 0.7 + 'px)';
+      card.classList.toggle('ready', Math.abs(moveX) > DISTANCE);
+    }
+  }, {passive: false});
+  document.addEventListener('touchcancel', () => {
+    if (swipe?.card) {
+      swipe.card.classList.remove('swiping', 'ready');
+      swipe.card.style.transform = '';
+    }
+    swipe = null;
+  });
+  document.addEventListener('touchend', () => {
+    if (!swipe?.sideways) {
+      swipe = null;
+      return;
+    }
+    const {card, moved} = swipe;
+    swipe = null;
+    if (card) {
+      card.classList.remove('swiping', 'ready');
+      card.style.transform = '';
+    }
+    if (Math.abs(moved) <= DISTANCE) return;
+    const kind = moved > 0 ? options.swipeRight : options.swipeLeft;
+    if (kind === 'menu') {
+      openDrawer();
+      return;
+    }
+    const button = card && cardButton(card, kind);
+    if (!button) return;
+    if (kind === 'hide') removePost(card);
+    else if (kind === 'favorite') say(button.onclick() ? '★ Dodano do ulubionych' : 'Usunięto z ulubionych');
+    else {
+      say(kind === 'save' ? 'Zapisuję w galerii…' : 'Udostępniam…');
+      button.onclick();
+    }
+  });
+}
+
+// Two fingers on a text post change the size of the text of all text posts (titles keep their size); lines wrap again, so nothing goes off the side.
+// The place between the fingers stays where it was.
+{
+  let pinch = null;
+  const spread = (touches) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+  document.addEventListener('touchstart', (event) => {
+    if (event.touches.length !== 2 || !options.pinchText || !viewer.hidden || !photo.hidden) return;
+    const card = event.target.closest('article');
+    if (!card?.querySelector('p.story')) return;
+    pinch = {card, distance: spread(event.touches), scale: options.storySize};
+  }, {passive: true});
+  document.addEventListener('touchmove', (event) => {
+    if (!pinch || event.touches.length !== 2) return;
+    const middle = (event.touches[0].clientY + event.touches[1].clientY) / 2;
+    const before = pinch.card.getBoundingClientRect();
+    const share = (middle - before.top) / before.height;
+    const scale = Math.min(2.2, Math.max(0.8, pinch.scale * spread(event.touches) / pinch.distance));
+    options.storySize = Math.round(scale * 20) / 20;
+    document.documentElement.style.setProperty('--story-scale', options.storySize);
+    const after = pinch.card.getBoundingClientRect();
+    window.scrollBy(0, after.top + share * after.height - middle);
+  }, {passive: true});
+  const done = () => {
+    if (!pinch) return;
+    pinch = null;
+    setOption('storySize', options.storySize);
+    say('Rozmiar tekstu: ' + Math.round(options.storySize * 100) + '%');
+  };
+  document.addEventListener('touchend', (event) => { if (event.touches.length < 2) done(); });
+  document.addEventListener('touchcancel', done);
+}
+
+// A swipe to the left on the open side panel closes it.
+{
+  let start = null;
+  drawer.addEventListener('touchstart', (event) => { start = event.touches[0].clientX; }, {passive: true});
+  drawer.addEventListener('touchend', (event) => {
+    if (start !== null && event.changedTouches[0].clientX - start < -60 && !drawer.hidden) history.back();
+    start = null;
+  });
+}
+
 // Dragging down while already at the top reloads the list.
 const pull = document.getElementById('pull');
 const PULL_DISTANCE = 110;
@@ -997,6 +1418,8 @@ for (const type of ['touchend', 'touchcancel']) {
 
 const restored = sessionStorage.getItem('restored');
 sessionStorage.removeItem('restored');
-const saved = load('tab', '');
-open(restored !== null ? SETTINGS : SOURCES[saved] && !hidden.has(saved) ? saved : order.find((name) => !hidden.has(name)) || SETTINGS);
+applyOptions();
+const usable = (name) => SOURCES[name] && !hidden.has(name);
+const saved = usable(options.start) ? options.start : load('tab', '');
+open(restored !== null ? SETTINGS : usable(saved) ? saved : order.find((name) => !hidden.has(name)) || SETTINGS);
 if (restored !== null) alertLine('Wczytano kopię. Dodane ulubione: ' + restored + '.');

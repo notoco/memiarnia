@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <!-- speech bubble -->
-    <path android:fillColor="#ffffff" android:pathData="M33,30h42a10,10 0,0 1,10 10v24a10,10 0,0 1,-10 10h-20l-16,13v-13h-6a10,10 0,0 1,-10 -10v-24a10,10 0,0 1,10 -10z" />
-    <!-- XD -->
-    <path android:strokeColor="#1c1c20" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M34,41l15,22M49,41l-15,22M60,41v22M60,41h4c18,0 18,22 0,22h-4" />
+    <!-- face -->
+    <path android:fillColor="#ffb300" android:pathData="M24,54a30,30 0,1 0,60 0a30,30 0,1 0,-60 0z" />
+    <!-- laughing eyes that make an M -->
+    <path android:strokeColor="#17171c" android:strokeWidth="5.5" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M37,50L45.5,40L54,50L62.5,40L71,50" />
+    <!-- open mouth -->
+    <path android:fillColor="#17171c" android:strokeColor="#17171c" android:strokeWidth="3" android:strokeLineJoin="round"
+        android:pathData="M39,58h30a15,15 0,0 1,-30 0z" />
 </vector>

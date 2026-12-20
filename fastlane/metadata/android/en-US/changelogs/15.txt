@@ -1,0 +1,4 @@
+- new sites: Imgflip and Lemmy
+- gestures: swipe right opens the panel, swipe a card left to add it to favorites (or share, save, hide); pinch to resize text
+- settings: theme (dark, black, light), text size, compact cards, start site, seen posts, post kinds, word filter, videos (autoplay, loop, sound, data saving)
+- update check, new icon

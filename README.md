@@ -1,10 +1,10 @@
 # Memiarnia
 
-Lekki czytnik polskich serwisów z memami na Androida: obrazki, filmy i historie tekstowe w jednym miejscu,
+Lekki czytnik polskich serwisów z memami (oraz 9GAG, Imgflip i Lemmy) na Androida: obrazki, filmy i historie tekstowe w jednym miejscu,
 bez reklam, ocen i komentarzy. Aplikacja ma około 40 KB, nie ma kont, śledzenia ani własnego serwera:
 pobiera strony serwisów bezpośrednio z telefonu, a ulubione trzyma tylko w pamięci telefonu.
 
-*A lightweight, ad-free Android reader for Polish meme sites (and 9GAG). No accounts, no tracking,
+*A lightweight, ad-free Android reader for Polish meme sites (and 9GAG, Imgflip, Lemmy). No accounts, no tracking,
 no backend: it downloads the sites' pages on the phone and keeps favorites locally.*
 
 <p>
@@ -38,6 +38,8 @@ Automatyczne aktualizacje: dodaj adres `https://github.com/notoco/memiarnia` w a
 | Paczaizm | Główna |
 | Anonimowe | Główna, Poczekalnia (teksty) |
 | Piekielni | Główna, Poczekalnia (teksty) |
+| Imgflip | Popularne, Najlepsze dnia, Najnowsze |
+| Lemmy | Gorące, Najlepsze dnia (społeczność lemmyshitpost), Memes |
 
 ## Funkcje
 
@@ -50,8 +52,13 @@ Automatyczne aktualizacje: dodaj adres `https://github.com/notoco/memiarnia` w a
 - przewijanie bez końca albo strony,
 - odświeżanie przeciągnięciem w dół albo przyciskiem ↻ na górnym pasku,
 - lista serwisów i ustawienia w panelu bocznym (☰),
-- filmy startują po dotknięciu, wspólny przełącznik dźwięku (po uruchomieniu aplikacji dźwięk jest zawsze wyłączony),
-- aplikacja pamięta, gdzie skończyłeś czytać listę, a wpisy już widziane mają przyciemniony nagłówek,
+- filmy startują po dotknięciu (albo same, jeśli tak ustawisz), wspólny przełącznik dźwięku,
+- aplikacja pamięta, gdzie skończyłeś czytać listę, a wpisy już widziane mają przyciemniony nagłówek (albo są ukrywane),
+- gesty: przesunięcie w prawo otwiera panel, przesunięcie karty w lewo dodaje do ulubionych (do zmiany w ustawieniach:
+  udostępnij, zapisz, ukryj wpis); rozsuwanie palcami na wpisie tekstowym powiększa tekst,
+- ustawienia: motyw ciemny, czarny (AMOLED) lub jasny, rozmiar tytułów i tekstu, kompaktowe karty, serwis po starcie,
+  rodzaje wpisów (obrazki, filmy, teksty), filtr słów, zapętlanie filmów, oszczędzanie danych komórkowych,
+- sprawdzanie aktualizacji na GitHubie (Ustawienia → O aplikacji),
 - film można obejrzeć na pełnym ekranie, także po obrocie telefonu,
 - górny pasek chowa się przy przewijaniu w dół i wraca przy przewijaniu w górę.
 

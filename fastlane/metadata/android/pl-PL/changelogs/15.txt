@@ -1,0 +1,4 @@
+- nowe serwisy: Imgflip i Lemmy
+- gesty: przesunięcie w prawo otwiera panel, karta w lewo do ulubionych (do wyboru: udostępnij, zapisz, ukryj); palcami powiększasz tekst
+- ustawienia: motyw (ciemny, czarny, jasny), rozmiar tekstu, kompaktowe karty, serwis po starcie, obejrzane wpisy, rodzaje wpisów, filtr słów, filmy (autoodtwarzanie, pętla, dźwięk, oszczędzanie danych)
+- sprawdzanie aktualizacji, nowa ikona

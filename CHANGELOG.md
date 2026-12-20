@@ -1,5 +1,22 @@
 # Zmiany
 
+## 1.14 (2026-12-20)
+- nowe serwisy ze świata: Imgflip (Popularne, Najlepsze dnia, Najnowsze) i Lemmy (Gorące i Najlepsze dnia ze
+  społeczności lemmyshitpost, Memes),
+- gesty: przesunięcie w prawo otwiera panel z serwisami, przesunięcie karty w lewo dodaje ją do ulubionych
+  (albo usuwa); w ustawieniach każdy kierunek można zmienić na ulubione, udostępnianie, zapis w galerii albo nic;
+  przesunięcie panelu w lewo go zamyka; dotknięcie nazwy serwisu w pasku przewija do góry;
+  rozsuwanie palcami na wpisie tekstowym (Anonimowe, Piekielni) powiększa sam tekst wpisów (tytuły zostają), który zawija się na nowo,
+- nowe ustawienia w zwijanych sekcjach: motyw (ciemny, czarny AMOLED, jasny), osobno rozmiar tytułów i tekstu wpisów, kompaktowe karty,
+  serwis otwierany po starcie, co robić z obejrzanymi wpisami (przyciemnić, ukryć, nic) i czyszczenie ich historii,
+  automatyczne odtwarzanie i zapętlanie filmów, pamiętanie dźwięku, oszczędzanie danych komórkowych
+  (filmy tylko po dotknięciu), wybór rodzajów wpisów (obrazki, filmy, teksty), filtr słów, gesty,
+- gest „ukryj wpis na zawsze” do wyboru dla przesunięcia; ukryte wpisy można przywrócić w ustawieniach,
+- nowa ikona: śmiejąca się buźka, której oczy układają się w „M”,
+- „O aplikacji” z numerem wersji i sprawdzaniem, czy na GitHubie jest nowsza,
+- kopia w pliku obejmuje też nowe ustawienia,
+- „wstecz” w Ulubionych i Ustawieniach wraca do serwisu, zamiast zamykać aplikację.
+
 ## 1.13 (2026-12-19)
 - powtarzalna kompilacja: z tego samego kodu powstaje zawsze ten sam APK (przygotowanie do F-Droid),
 - ikona i opisy aplikacji dla sklepów (fastlane).
