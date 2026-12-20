@@ -28,8 +28,11 @@ ships our signed APK from Releases only if it equals theirs apart from the signa
 Debian's JDK 21 (`build.sh` picks `/usr/lib/jvm/java-21-openjdk-amd64` when javac is there), build-tools 35.0.0,
 the dex zip keeps a fixed time (`zip -X`), and apksigner runs with `--alignment-preserved --v1-signing-enabled false`
 (checked 2026-12-19: signed APK = unsigned APK + zero padding + signing block; Debian and Temurin JDK 21 give the same APK). Metadata for fdroiddata: fork gitlab.com/eszemene/fdroiddata,
-branch `pl.domowe.memiarnia`. F-Droid wants 6 months of public history (public since 2026-12-19), so the merge
-request waits until about 2027-06.
+branch `pl.domowe.memiarnia` (project id 90518738; a copy is on the owner's desktop as pl.domowe.memiarnia.yml).
+Merge request https://gitlab.com/fdroid/fdroiddata/-/merge_requests/63290 opened 2026-12-20 with 1.14, asking for an
+exception to the 6-month rule (public since 2026-12-19); its fork pipeline passed, including the reproducible Binaries check.
+fdroid rewritemeta wants the canonical field order: AntiFeatures first, Binaries right after Repo, before Builds.
+For each new version update the yml on that branch (versionName, versionCode, full commit hash, CurrentVersion*).
 
 ## Build and install
 - `./build.sh` (aapt2, javac, d8, apksigner; no Gradle; JDK in `~/tools/jdk-21*`, SDK in `~/Android/Sdk`).
