@@ -83,6 +83,40 @@ const jmPictures = (node, absolute) => {
 };
 
 const SOURCES = {
+  // Mix: the main lists of the sites chosen in the settings, fetched together and dealt out in turns.
+  'Mix': {
+    mix: true,
+    lists: [{label: 'Mix', url: () => ''}],
+    async load(feed) {
+      feed.mix ||= {};
+      const names = mixSites().filter((name) => {
+        const state = feed.mix[name] ||= {page: 1, cursor: undefined, more: true, failures: 0};
+        return state.more && state.failures < 2; // a site that keeps failing is left out of this list
+      });
+      if (!names.length) return {posts: [], more: false};
+      const results = await Promise.allSettled(names.map(async (name) => {
+        const state = feed.mix[name];
+        try {
+          const result = await loadPage(name, SOURCES[name].lists[0].url(state.page, state.cursor));
+          state.page += 1;
+          state.cursor = result.cursor;
+          state.more = result.more && result.posts.length > 0;
+          return result.posts.map((post) => ({...post, site: name}));
+        } catch (error) {
+          state.failures += 1;
+          throw error;
+        }
+      }));
+      const groups = results.filter((result) => result.status === 'fulfilled').map((result) => result.value);
+      if (!groups.length) throw results[0].reason;
+      const posts = [];
+      for (let index = 0; groups.some((group) => index < group.length); index += 1) {
+        for (const group of groups) if (index < group.length) posts.push(group[index]);
+      }
+      return {posts, more: names.some((name) => feed.mix[name].more && feed.mix[name].failures < 2)};
+    },
+  },
+
   '9GAG': {
     lists: [nineGag('Popularne', 'hot'), nineGag('Nowe', 'fresh')],
     parse(body) {
@@ -288,13 +322,17 @@ let favorites = load('favorites', []);
 const hidden = new Set(load('hidden', []));
 // Saved order first; sources added by an app update go to the end.
 let order = [...new Set([...load('order', []).filter((name) => SOURCES[name]), ...Object.keys(SOURCES)])];
+// Mix came in 1.15: it goes to the top of an order saved before it.
+if (load('order', []).length && !load('order', []).includes('Mix')) order = ['Mix', ...order.filter((name) => name !== 'Mix')];
 const chosenList = load('lists', {});
 // true: separate pages with buttons; false: endless scrolling.
 let paging = load('paging', false);
 
 // Everything else the settings screen changes. New options get their default from here.
 const DEFAULTS = {
-  theme: 'dark', // dark, black, light
+  theme: 'dark', // dark, black, light, auto (as Android's dark mode)
+  autoUpdate: true, // looks for a newer release once a week
+  mixSites: ['9GAG', 'Demoty', 'Jbzd', 'Kwejk', 'Mistrzowie', 'Faktopedia', 'Imgflip', 'Lemmy'], // sites in the Mix list
   textSize: 1, // scale of titles
   storySize: 1, // scale of the text of text posts (Anonimowe, Piekielni); pinching changes this one
   compact: false, // cards without gaps and frames
@@ -333,7 +371,9 @@ function setOption(name, value) {
 }
 
 function applyOptions() {
-  document.body.dataset.theme = options.theme;
+  const theme = options.theme === 'auto' ? (window.App?.nightMode?.() === false ? 'light' : 'dark') : options.theme;
+  document.body.dataset.theme = theme;
+  window.App?.bars?.(theme);
   document.body.classList.toggle('compact', options.compact);
   document.body.classList.toggle('no-seen', options.seen !== 'dim');
   document.documentElement.style.setProperty('--text-scale', options.textSize);
@@ -379,9 +419,8 @@ const watched = new IntersectionObserver((entries) => {
   }
 }, {rootMargin: '-35% 0px -35% 0px'});
 
-// Where each list was left: the first post on screen. Used once after the app starts.
-const places = load('places', {});
-const startPlaces = {...places};
+// Lists start at the top after the app starts; the place kept by versions up to 1.14 is dropped.
+localStorage.removeItem('places');
 
 // Lower case without diacritics, for searching.
 const plain = plainText;
@@ -415,6 +454,28 @@ function element(tag, properties, ...children) {
   node.append(...children);
   return node;
 }
+
+// Sites whose last page did not load; the side panel marks them.
+const broken = new Set();
+function markSite(name, works) {
+  if (works === !broken.has(name)) return;
+  if (works) broken.delete(name);
+  else broken.add(name);
+  drawTabs();
+}
+
+// One page of a site's list, parsed; it also notes whether the site works.
+async function loadPage(name, address) {
+  try {
+    const result = SOURCES[name].parse(await download(address), address);
+    markSite(name, true);
+    return result;
+  } catch (error) {
+    markSite(name, false);
+    throw error;
+  }
+}
+const mixSites = () => options.mixSites.filter((name) => SOURCES[name] && !SOURCES[name].mix);
 
 async function download(address) {
   const response = await fetch('/fetch?url=' + encodeURIComponent(address));
@@ -688,7 +749,9 @@ function show(post, track = true) {
   const heading = element('h2', {});
   if (post.title) heading.append(element('a', {textContent: post.title, href: post.link || '#'}));
   head.append(heading, ...(post.text ? [] : [saveButton(post)]), shareButton(post), star(post));
+  if (post.site) heading.prepend(element('small', {className: 'site', textContent: post.site}));
   const card = element('article', {}, head);
+  card.post = post;
   card.dataset.id = postId(post);
   card.dataset.title = plain((post.title || '') + ' ' + (post.text || ''));
   if (track) {
@@ -770,6 +833,10 @@ async function openGallery(post) {
 }
 
 window.onpopstate = () => {
+  if (!sheet.hidden) {
+    sheet.hidden = true;
+    return;
+  }
   if (!photo.hidden) {
     photo.hidden = true;
     photo.replaceChildren();
@@ -820,8 +887,8 @@ async function loadMore() {
   feed.busy = true;
   feed.status.textContent = 'Wczytuję…';
   try {
-    const address = feed.list.url(feed.page, feed.cursors[feed.page]);
-    const result = source.parse(await download(address), address);
+    const address = source.mix ? 'mix' : feed.list.url(feed.page, feed.cursors[feed.page]);
+    const result = source.mix ? await source.load(feed) : await loadPage(current.name, address);
     const fresh = result.posts.filter((post) => !feed.seen.has(postId(post)));
     const words = blockedWords();
     let shown = 0;
@@ -837,15 +904,6 @@ async function loadMore() {
     console.log(name + ': ' + fresh.length + ' ' + address);
     feed.cursors[feed.page + 1] = result.cursor;
     feed.busy = false;
-    if (feed.restore) {
-      const target = [...feed.box.querySelectorAll('article')].find((card) => card.dataset.id === feed.restore);
-      if (target) {
-        feed.restore = '';
-        alignTo(feed, target);
-      } else if (feed.page >= 8 || !result.more) {
-        feed.restore = '';
-      }
-    }
     if (feed.paging) {
       feed.loaded = true;
       feed.status.textContent = !fresh.length ? 'Nic tu nie ma' : shown ? '' : 'Na tej stronie wszystko już widziane albo odfiltrowane';
@@ -858,8 +916,6 @@ async function loadMore() {
     // Re-arm: the end may still be close after a short page.
     nearEnd.unobserve(feed.status);
     nearEnd.observe(feed.status);
-    // Still looking for the remembered post: keep loading.
-    if (feed.restore) loadMore();
   } catch (error) {
     console.log(name + ': błąd ' + error.message);
     feed.busy = false;
@@ -888,8 +944,7 @@ function newFeed(list, key) {
   const status = element('div', {className: 'status'});
   const pager = element('div', {className: 'pager'});
   const feed = {box: element('section', {}, status, pager), status, pager, list, page: 1, cursors: [], more: true,
-    paging, loaded: false, seen: new Set(), scroll: 0, busy: false, failed: false, restore: paging ? '' : startPlaces[key] || ''};
-  delete startPlaces[key];
+    paging: key.startsWith('Mix/') ? false : paging, loaded: false, seen: new Set(), scroll: 0, busy: false, failed: false};
   status.onclick = () => { feed.failed = false; loadMore(); };
   return feed;
 }
@@ -997,8 +1052,14 @@ function settingsBox() {
         }),
         note('Zaznacz, które serwisy mają być w panelu, i ułóż je strzałkami.'),
         ...siteRows),
+      section('Mix',
+        note('Lista Mix zbiera najnowsze wpisy z zaznaczonych serwisów, na przemian. Wczytuje po stronie z każdego naraz, więc im więcej serwisów, tym dłużej.'),
+        ...order.filter((name) => !SOURCES[name]?.mix).map((name) => check(name, options.mixSites.includes(name), (value) => {
+          setOption('mixSites', value ? [...options.mixSites, name] : options.mixSites.filter((site) => site !== name));
+          forgetFeeds();
+        }))),
       section('Wygląd',
-        choice('Motyw', options.theme, [['dark', 'ciemny'], ['black', 'czarny (AMOLED)'], ['light', 'jasny']], (value) => setOption('theme', value)),
+        choice('Motyw', options.theme, [['auto', 'jak w systemie'], ['dark', 'ciemny'], ['black', 'czarny (AMOLED)'], ['light', 'jasny']], (value) => setOption('theme', value)),
         choice('Rozmiar tytułów', String(options.textSize), textSizes(options.textSize),
           (value) => setOption('textSize', Number(value))),
         choice('Rozmiar tekstu wpisów', String(options.storySize), textSizes(options.storySize),
@@ -1050,33 +1111,62 @@ function settingsBox() {
         note('Ulubione i wszystkie ustawienia w pliku w folderze Pobrane – na nowy telefon albo po ponownej instalacji.'),
         element('div', {className: 'row buttons'},
           action('Eksportuj ulubione i ustawienia', saveBackup),
-          action('Importuj z pliku', () => window.App?.pick()))),
+          action('Importuj z pliku', () => {
+            ownTrip = Date.now(); // the file picker is a trip out of the app
+            window.App?.pick();
+          }))),
       section('O aplikacji',
         note('Memiarnia ' + version + ' – lekki czytnik serwisów z memami, bez reklam i śledzenia.'),
         element('div', {className: 'row buttons'},
           action('Sprawdź aktualizacje', () => checkUpdate(update)),
           element('a', {className: 'action', href: 'https://github.com/notoco/memiarnia', textContent: 'Strona projektu (GitHub)'})),
-        update));
+        update,
+        check('Sprawdzaj aktualizacje sam (raz w tygodniu)', options.autoUpdate, (value) => setOption('autoUpdate', value))));
   };
   redraw();
   return box;
 }
 
 // Compares this version with the latest release on GitHub.
+async function latestRelease() {
+  const release = JSON.parse(await download('https://api.github.com/repos/notoco/memiarnia/releases/latest'));
+  const latest = release.tag_name.replace(/^v/, '');
+  const mine = window.App?.version() || '0';
+  const newer = latest.split('.').map(Number).reduce((result, part, index) => result ?? (part === (Number(mine.split('.')[index]) || 0) ? null : part > (Number(mine.split('.')[index]) || 0)), null);
+  return {latest, mine, url: release.html_url, newer};
+}
+
 async function checkUpdate(line) {
   line.textContent = 'Sprawdzam…';
   try {
-    const release = JSON.parse(await download('https://api.github.com/repos/notoco/memiarnia/releases/latest'));
-    const latest = release.tag_name.replace(/^v/, '');
-    const mine = window.App?.version() || '0';
-    const newer = latest.split('.').map(Number).reduce((result, part, index) => result ?? (part === (Number(mine.split('.')[index]) || 0) ? null : part > (Number(mine.split('.')[index]) || 0)), null);
-    if (newer) {
-      line.replaceChildren('Jest nowa wersja ' + latest + '. ', element('a', {href: release.html_url, textContent: 'Pobierz z GitHuba'}));
+    const release = await latestRelease();
+    if (release.newer) {
+      line.replaceChildren('Jest nowa wersja ' + release.latest + '. ', element('a', {href: release.url, textContent: 'Pobierz z GitHuba'}));
     } else {
-      line.textContent = 'Masz najnowszą wersję (' + mine + ').';
+      line.textContent = 'Masz najnowszą wersję (' + release.mine + ').';
     }
   } catch (error) {
     line.textContent = 'Nie udało się sprawdzić (' + error.message + ').';
+  }
+}
+
+// Once a week a quiet look for a newer release; a bar at the bottom tells about it until it is closed.
+async function autoCheckUpdate() {
+  if (!options.autoUpdate || Date.now() - load('updateChecked', 0) < 7 * 86400000) return;
+  try {
+    const release = await latestRelease();
+    store('updateChecked', Date.now());
+    if (!release.newer || load('updateDismissed', '') === release.latest) return;
+    const bar = element('div', {id: 'update'}, 'Jest nowa wersja Memiarni: ' + release.latest + ' ',
+      element('a', {href: release.url, textContent: 'Pobierz'}));
+    const close = element('button', {textContent: '✕', title: 'Zamknij', onclick: () => {
+      store('updateDismissed', release.latest);
+      bar.remove();
+    }});
+    bar.append(close);
+    document.body.append(bar);
+  } catch {
+    // No network now: next start tries again.
   }
 }
 
@@ -1118,7 +1208,8 @@ function alertLine(text) {
 
 function drawTabs() {
   // The side panel closes through history, so "back" closes it as well.
-  const tab = (name) => element('button', {textContent: name, className: name === current?.name ? 'on' : '', onclick: () => {
+  const tab = (name) => element('button', {textContent: name, title: broken.has(name) ? 'Ostatnio nie udało się wczytać' : '',
+    className: (name === current?.name ? 'on' : '') + (broken.has(name) ? ' down' : ''), onclick: () => {
     if (!SOURCES[name]) {
       openExtra(name, true);
       return;
@@ -1150,34 +1241,25 @@ document.getElementById('menu').onclick = () => openDrawer();
 siteName.onclick = () => window.scrollTo({top: 0, behavior: 'smooth'});
 drawer.onclick = (event) => { if (event.target === drawer) history.back(); };
 
-// Pictures above the target keep loading and moving it, so the position is corrected until it stays
-// put (or the finger touches the screen).
-let touched = false;
-document.addEventListener('touchstart', () => { touched = true; }, {passive: true, capture: true});
-function alignTo(feed, card, round = 0, steady = 0) {
-  if (round === 0) touched = false;
-  feed.aligning = round < 50 && steady < 6 && !touched && card.isConnected;
-  if (!feed.aligning) return;
-  const distance = card.getBoundingClientRect().top - 70;
-  if (Math.abs(distance) > 3) window.scrollBy(0, distance);
-  setTimeout(() => alignTo(feed, card, round + 1, Math.abs(distance) > 3 ? 0 : steady + 1), 350);
-}
-
-// Remembers the first post on screen, so the list can come back to it after the app is restarted.
-let placeTimer = 0;
-function rememberPlace() {
-  const feed = current?.feed;
-  if (!feed || feed.paging || feed.restore || feed.aligning) return;
-  const first = [...feed.box.querySelectorAll('article')].find((card) => card.getBoundingClientRect().bottom > 80);
-  if (window.scrollY < 150 || !first) delete places[current.key];
-  else places[current.key] = first.dataset.id;
-  store('places', places);
-}
-window.addEventListener('scroll', () => {
-  clearTimeout(placeTimer);
-  placeTimer = setTimeout(rememberPlace, 500);
-}, {passive: true});
-document.addEventListener('visibilitychange', () => { if (document.hidden) rememberPlace(); });
+// Coming back to the app after it was minimized starts again from the top of a freshly loaded list,
+// as after starting it. Lists switched within the app keep their places. Trips out of the app that the
+// app itself started (sharing, a link opened in the browser) do not count: the place stays.
+let ownTrip = 0;
+document.addEventListener('click', (event) => {
+  if (event.target.closest('a[href^="http"], button.share, [data-trip]')) ownTrip = Date.now();
+}, true);
+let hiddenSince = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    hiddenSince = Date.now();
+    return;
+  }
+  const ours = ownTrip && hiddenSince - ownTrip < 5000;
+  ownTrip = 0;
+  if (!hiddenSince || ours) return;
+  hiddenSince = 0;
+  location.replace(location.pathname);
+});
 
 // The bar slides away while scrolling down and returns on the way up.
 let lastScroll = 0;
@@ -1249,6 +1331,80 @@ function say(text) {
   toastTimer = setTimeout(() => { toast.hidden = true; }, 1600);
 }
 
+// Holding a finger on a post opens a menu with everything that can be done with it.
+const sheet = element('div', {id: 'sheet', hidden: true});
+document.body.append(sheet);
+sheet.onclick = (event) => { if (event.target === sheet) history.back(); };
+function openSheet(card) {
+  const post = card.post;
+  const close = () => { if (!sheet.hidden) history.back(); };
+  const item = (label, action, trip) => {
+    const button = element('button', {textContent: label});
+    if (trip) button.dataset.trip = '1';
+    button.onclick = () => {
+      close();
+      action();
+    };
+    return button;
+  };
+  const button = (kind) => card.querySelector(':scope > header .' + kind);
+  const items = [];
+  if (button('star')) {
+    items.push(item(button('star').classList.contains('on') ? 'Usuń z ulubionych' : 'Dodaj do ulubionych',
+      () => say(button('star').onclick() ? '★ Dodano do ulubionych' : 'Usunięto z ulubionych')));
+  }
+  if (button('share')) items.push(item(post.text ? 'Udostępnij tekst' : 'Udostępnij obrazek lub film', () => button('share').onclick(), true));
+  if (button('save')) items.push(item('Zapisz w galerii', () => button('save').onclick()));
+  if (post.link) {
+    items.push(item('Udostępnij link', () => fetch('/share?text=' + encodeURIComponent((post.title ? post.title + '\n' : '') + post.link)), true));
+    items.push(item('Kopiuj link', () => {
+      window.App?.copy(post.link);
+      say('Skopiowano link');
+    }));
+    const browser = element('a', {href: post.link, textContent: 'Otwórz w przeglądarce'});
+    browser.addEventListener('click', () => setTimeout(close, 0));
+    items.push(browser);
+  }
+  if (post.text) {
+    items.push(item('Kopiuj tekst', () => {
+      window.App?.copy(post.text);
+      say('Skopiowano tekst');
+    }));
+  }
+  if (cardButton(card, 'hide')) items.push(item('Ukryj wpis na zawsze', () => removePost(card)));
+  sheet.replaceChildren(element('div', {className: 'menu'},
+    element('h3', {textContent: (post.site ? post.site + ': ' : '') + (post.title || 'Wpis')}), ...items));
+  sheet.hidden = false;
+  history.pushState({sheet: true}, '');
+}
+{
+  let timer = 0;
+  let start = null;
+  let fired = false;
+  document.addEventListener('touchstart', (event) => {
+    clearTimeout(timer);
+    fired = false;
+    start = null;
+    const card = event.target.closest('article');
+    if (!card?.post || event.touches.length !== 1 || event.target.closest('button, input, a.wide')) return;
+    start = {x: event.touches[0].clientX, y: event.touches[0].clientY};
+    timer = setTimeout(() => {
+      fired = true;
+      openSheet(card);
+    }, 550);
+  }, {passive: true});
+  document.addEventListener('touchmove', (event) => {
+    if (start && Math.hypot(event.touches[0].clientX - start.x, event.touches[0].clientY - start.y) > 10) clearTimeout(timer);
+  }, {passive: true});
+  document.addEventListener('touchend', (event) => {
+    clearTimeout(timer);
+    if (fired) event.preventDefault(); // no click after the menu opened
+    fired = false;
+  }, {passive: false});
+  document.addEventListener('touchcancel', () => clearTimeout(timer));
+  document.addEventListener('contextmenu', (event) => { if (event.target.closest('article')) event.preventDefault(); });
+}
+
 function openDrawer() {
   if (!drawer.hidden) return;
   drawer.hidden = false;
@@ -1272,29 +1428,33 @@ function removePost(card) {
 }
 
 // Sideways swipes: to the right opens the side panel, a card swiped to the left goes to favorites (or out).
-// A swipe must start away from the screen's edges, which belong to Android's "back" gesture,
-// and must be clearly sideways, so scrolling stays as it was.
+// The panel opens from a swipe that starts in the left half, right from the edge (the app keeps Android's
+// "back" gesture off the middle of the left edge); card swipes start away from the edges.
+// A swipe must be clearly sideways, so scrolling stays as it was.
 {
   const EDGE = 28;
-  const DISTANCE = 90;
+  const DISTANCE = 70;
   let swipe = null;
   document.addEventListener('touchstart', (event) => {
     swipe = null;
     const touch = event.touches[0];
     if (event.touches.length !== 1 || !drawer.hidden || !viewer.hidden || !photo.hidden || bigPlayer) return;
-    if (touch.clientX < EDGE || touch.clientX > innerWidth - EDGE) return;
+    if (touch.clientX > innerWidth - EDGE) return;
     if (event.target.closest('input, textarea, select, #top')) return;
     // A film's control bar (seeking) at its bottom keeps its own sideways drag.
     const player = event.target.closest('.player');
     if (player && touch.clientY > player.getBoundingClientRect().bottom - 64) return;
-    swipe = {x: touch.clientX, y: touch.clientY, card: event.target.closest('article'), sideways: null, moved: 0};
+    // From the edge only the panel: card actions need the finger away from it.
+    const atEdge = touch.clientX < EDGE;
+    swipe = {x: touch.clientX, y: touch.clientY, card: atEdge ? null : event.target.closest('article'), sideways: null, moved: 0,
+      leftHalf: touch.clientX < innerWidth / 2};
   }, {passive: true});
   document.addEventListener('touchmove', (event) => {
     if (!swipe || event.touches.length !== 1) return;
     const moveX = event.touches[0].clientX - swipe.x;
     const moveY = event.touches[0].clientY - swipe.y;
     if (swipe.sideways === null && Math.abs(moveX) + Math.abs(moveY) > 12) {
-      swipe.sideways = Math.abs(moveX) > Math.abs(moveY) * 1.6;
+      swipe.sideways = Math.abs(moveX) > Math.abs(moveY) * 1.3;
       if (!swipe.sideways) swipe = null;
       return;
     }
@@ -1321,7 +1481,7 @@ function removePost(card) {
       swipe = null;
       return;
     }
-    const {card, moved} = swipe;
+    const {card, moved, leftHalf} = swipe;
     swipe = null;
     if (card) {
       card.classList.remove('swiping', 'ready');
@@ -1330,7 +1490,7 @@ function removePost(card) {
     if (Math.abs(moved) <= DISTANCE) return;
     const kind = moved > 0 ? options.swipeRight : options.swipeLeft;
     if (kind === 'menu') {
-      openDrawer();
+      if (leftHalf) openDrawer();
       return;
     }
     const button = card && cardButton(card, kind);
@@ -1422,4 +1582,5 @@ applyOptions();
 const usable = (name) => SOURCES[name] && !hidden.has(name);
 const saved = usable(options.start) ? options.start : load('tab', '');
 open(restored !== null ? SETTINGS : usable(saved) ? saved : order.find((name) => !hidden.has(name)) || SETTINGS);
+setTimeout(autoCheckUpdate, 4000);
 if (restored !== null) alertLine('Wczytano kopię. Dodane ulubione: ' + restored + '.');

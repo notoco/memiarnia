@@ -2,18 +2,22 @@ package pl.domowe.memiarnia;
 
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.res.Configuration;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.net.ConnectivityManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.view.View;
+import android.view.WindowInsetsController;
 import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
@@ -72,6 +76,14 @@ public class MainActivity extends Activity {
             return insets;
         });
         setContentView(root);
+        // Android's "back" swipe is kept off the middle of the left edge (the most it allows is 200 dp),
+        // so a swipe from the very edge there opens the app's side panel.
+        web.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            float dp = getResources().getDisplayMetrics().density;
+            int middle = (bottom - top) / 2;
+            view.setSystemGestureExclusionRects(java.util.List.of(
+                    new Rect(0, middle - (int) (100 * dp), (int) (32 * dp), middle + (int) (100 * dp))));
+        });
         // The system bars blend into the page instead of showing a grey strip.
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarContrastEnforced(false);
@@ -131,6 +143,35 @@ public class MainActivity extends Activity {
             } catch (Exception exc) {
                 return "";
             }
+        }
+
+        // True when Android is in dark mode, for the "as the system" theme.
+        @JavascriptInterface
+        public boolean nightMode() {
+            return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                    == Configuration.UI_MODE_NIGHT_YES;
+        }
+
+        // The page's background color behind the system bars, with dark or light bar icons to match.
+        @JavascriptInterface
+        public void bars(String theme) {
+            boolean light = "light".equals(theme);
+            int color = light ? 0xffececf0 : "black".equals(theme) ? 0xff000000 : 0xff08080a;
+            runOnUiThread(() -> {
+                root.setBackgroundColor(color);
+                web.setBackgroundColor(color);
+                getWindow().setStatusBarColor(color);
+                int flags = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                        | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                getWindow().getInsetsController().setSystemBarsAppearance(light ? flags : 0, flags);
+            });
+        }
+
+        // Puts a link or a story's text on the clipboard.
+        @JavascriptInterface
+        public void copy(String text) {
+            runOnUiThread(() -> getSystemService(ClipboardManager.class)
+                    .setPrimaryClip(ClipData.newPlainText("Memiarnia", text)));
         }
 
         // True on a network that may cost money (mobile data), for the data saving option.

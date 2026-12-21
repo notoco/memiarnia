@@ -1,0 +1,6 @@
+- Mix: the newest posts of chosen sites in one list
+- hold a post for a menu (favorite, share, save, copy, browser, hide)
+- "system" theme, system bars in the theme's color
+- red dot at a site that failed to load
+- weekly update check
+- the panel opens with a swipe from the left edge; lists start at the top when you come back to the app

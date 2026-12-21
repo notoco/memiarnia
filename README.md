@@ -53,12 +53,15 @@ Automatyczne aktualizacje: dodaj adres `https://github.com/notoco/memiarnia` w a
 - odświeżanie przeciągnięciem w dół albo przyciskiem ↻ na górnym pasku,
 - lista serwisów i ustawienia w panelu bocznym (☰),
 - filmy startują po dotknięciu (albo same, jeśli tak ustawisz), wspólny przełącznik dźwięku,
-- aplikacja pamięta, gdzie skończyłeś czytać listę, a wpisy już widziane mają przyciemniony nagłówek (albo są ukrywane),
+- przy przełączaniu serwisów każda lista pamięta swoje miejsce, a po ponownym otwarciu aplikacji listy zaczynają się od góry; wpisy już widziane mają przyciemniony nagłówek (albo są ukrywane),
 - gesty: przesunięcie w prawo otwiera panel, przesunięcie karty w lewo dodaje do ulubionych (do zmiany w ustawieniach:
   udostępnij, zapisz, ukryj wpis); rozsuwanie palcami na wpisie tekstowym powiększa tekst,
-- ustawienia: motyw ciemny, czarny (AMOLED) lub jasny, rozmiar tytułów i tekstu, kompaktowe karty, serwis po starcie,
+- ustawienia: motyw jak w systemie, ciemny, czarny (AMOLED) lub jasny, rozmiar tytułów i tekstu, kompaktowe karty, serwis po starcie,
   rodzaje wpisów (obrazki, filmy, teksty), filtr słów, zapętlanie filmów, oszczędzanie danych komórkowych,
-- sprawdzanie aktualizacji na GitHubie (Ustawienia → O aplikacji),
+- Mix: najnowsze wpisy z wybranych serwisów na jednej liście, na przemian,
+- przytrzymanie wpisu otwiera menu (ulubione, udostępnij plik lub link, zapisz, kopiuj, otwórz w przeglądarce, ukryj),
+- serwis, który ostatnio się nie wczytał, ma w panelu czerwoną kropkę,
+- sprawdzanie aktualizacji na GitHubie, samo raz w tygodniu albo na żądanie (Ustawienia → O aplikacji),
 - film można obejrzeć na pełnym ekranie, także po obrocie telefonu,
 - górny pasek chowa się przy przewijaniu w dół i wraca przy przewijaniu w górę.
 

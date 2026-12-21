@@ -2,15 +2,16 @@
 <p><b>Sites:</b> 9GAG, Demotywatory, Joe Monster, Wiocha, Mistrzowie, Chamsko, Jbzd, Kwejk, Jeja, Faktopedia, Memy.pl, Paczaizm, Anonimowe and Piekielni (with their waiting rooms where they exist), plus Imgflip and Lemmy.</p>
 <p><b>Features:</b></p>
 <ul>
-<li>sites in a side panel, reorder and hide sites,</li>
+<li>sites in a side panel, reorder and hide sites; Mix: the newest posts of chosen sites in one list,</li>
+<li>hold a post for a menu: favorite, share the file or the link, save, copy, open in the browser, hide,</li>
 <li>endless scrolling or pages, pull or tap to refresh,</li>
 <li>double tap a picture for full screen with zoom,</li>
 <li>galleries open inside the app,</li>
 <li>films start on tap, one shared sound switch, full screen also after rotation,</li>
 <li>save pictures and films to the gallery, share the file itself,</li>
 <li>searchable favorites, export and import of favorites and settings,</li>
-<li>remembers where you stopped reading, dims the header of posts already seen (or hides them),</li>
+<li>each list keeps its place while you switch sites and starts fresh at the top when you come back to the app; dims the header of posts already seen (or hides them),</li>
 <li>gestures: swipe right for the site panel, swipe a card left to add it to favorites (or share, save, hide); pinch text posts to resize text,</li>
-<li>settings: dark, black (AMOLED) or light theme, text sizes, compact cards, post kinds, word filter, video autoplay and loop, mobile data saving, update check.</li>
+<li>settings: system, dark, black (AMOLED) or light theme, text sizes, compact cards, post kinds, word filter, video autoplay and loop, mobile data saving, update check.</li>
 </ul>
 <p>The content belongs to its authors and the sites. This is an unofficial project, not affiliated with any of the supported sites. The interface is in Polish.</p>

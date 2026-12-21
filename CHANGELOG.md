@@ -1,5 +1,21 @@
 # Zmiany
 
+## 1.15 (2026-12-21)
+- Mix: nowa lista na górze panelu, z najnowszymi wpisami z wybranych serwisów na przemian (z nazwą serwisu
+  przy każdym wpisie); serwisy wybierasz w Ustawieniach → Mix,
+- przytrzymanie wpisu otwiera menu: ulubione, udostępnij plik albo link, zapisz, kopiuj link lub tekst,
+  otwórz w przeglądarce, ukryj wpis,
+- motyw „jak w systemie” (podąża za trybem ciemnym Androida); paski systemowe mają kolor motywu, w jasnym
+  motywie z ciemnymi ikonami,
+- serwis, którego ostatnie wczytanie się nie udało, ma w panelu czerwoną kropkę,
+- aplikacja raz w tygodniu sama sprawdza, czy na GitHubie jest nowa wersja, i pokazuje pasek z linkiem
+  (można wyłączyć w Ustawieniach → O aplikacji),
+- po zamknięciu aplikacji albo powrocie do niej po zminimalizowaniu listy zaczynają się od góry i są wczytywane
+  na świeżo; przy przełączaniu serwisów w aplikacji każda lista nadal pamięta swoje miejsce (wyjście przez
+  udostępnianie, link w przeglądarce albo wybór pliku do importu też zostawia miejsce bez zmian).
+- panel z serwisami otwiera przesunięcie w prawo zaczęte w lewej połowie ekranu, także od samej krawędzi
+  (na środku jej wysokości systemowy gest „wstecz” jest tam wyłączony); wystarczy krótszy ruch.
+
 ## 1.14 (2026-12-20)
 - nowe serwisy ze świata: Imgflip (Popularne, Najlepsze dnia, Najnowsze) i Lemmy (Gorące i Najlepsze dnia ze
   społeczności lemmyshitpost, Memes),

@@ -2,15 +2,16 @@
 <p><b>Serwisy:</b> 9GAG, Demotywatory, Joe Monster, Wiocha, Mistrzowie, Chamsko, Jbzd, Kwejk, Jeja, Faktopedia, Memy.pl, Paczaizm, Anonimowe i Piekielni (wraz z poczekalniami tam, gdzie są), a ze świata Imgflip i Lemmy.</p>
 <p><b>Funkcje:</b></p>
 <ul>
-<li>lista serwisów w panelu bocznym, zmiana kolejności i ukrywanie serwisów,</li>
+<li>lista serwisów w panelu bocznym, zmiana kolejności i ukrywanie serwisów; Mix: najnowsze wpisy z wybranych serwisów na jednej liście,</li>
+<li>przytrzymanie wpisu otwiera menu: ulubione, udostępnij plik lub link, zapisz, kopiuj, otwórz w przeglądarce, ukryj,</li>
 <li>przewijanie bez końca albo strony, odświeżanie przeciągnięciem lub przyciskiem,</li>
 <li>obrazek na pełnym ekranie po podwójnym dotknięciu, z powiększaniem,</li>
 <li>galerie otwierane w aplikacji,</li>
 <li>filmy startują po dotknięciu, jeden wspólny przełącznik dźwięku, pełny ekran także po obrocie,</li>
 <li>zapisywanie obrazków i filmów w galerii telefonu, udostępnianie samego pliku,</li>
 <li>ulubione z wyszukiwaniem, eksport i import ulubionych i ustawień,</li>
-<li>pamiętanie miejsca na liście, przyciemniony nagłówek już widzianych wpisów (albo ich ukrywanie),</li>
+<li>listy pamiętają miejsce przy przełączaniu serwisów, a po powrocie do aplikacji zaczynają od góry; przyciemniony nagłówek już widzianych wpisów (albo ich ukrywanie),</li>
 <li>gesty: przesunięcie w prawo otwiera panel, karta w lewo trafia do ulubionych (albo udostępnij, zapisz, ukryj); palcami powiększasz tekst wpisów,</li>
-<li>ustawienia: motyw ciemny, czarny (AMOLED) lub jasny, rozmiary tekstu, kompaktowe karty, rodzaje wpisów, filtr słów, autoodtwarzanie i zapętlanie filmów, oszczędzanie danych komórkowych, sprawdzanie aktualizacji.</li>
+<li>ustawienia: motyw jak w systemie, ciemny, czarny (AMOLED) lub jasny, rozmiary tekstu, kompaktowe karty, rodzaje wpisów, filtr słów, autoodtwarzanie i zapętlanie filmów, oszczędzanie danych komórkowych, sprawdzanie aktualizacji.</li>
 </ul>
 <p>Treści należą do ich autorów i serwisów. To nieoficjalny projekt, niezwiązany z żadnym z obsługiwanych serwisów. Gdy serwis przebuduje stronę, jego lista może przestać działać do czasu poprawki.</p>

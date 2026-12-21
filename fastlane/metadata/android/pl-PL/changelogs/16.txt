@@ -1,0 +1,6 @@
+- Mix: najnowsze wpisy z wybranych serwisów na jednej liście
+- przytrzymanie wpisu otwiera menu (ulubione, udostępnij, zapisz, kopiuj, przeglądarka, ukryj)
+- motyw „jak w systemie”, paski systemowe w kolorze motywu
+- czerwona kropka przy serwisie, który się nie wczytał
+- cotygodniowe sprawdzanie aktualizacji
+- panel otwiera przesunięcie od lewej krawędzi; po powrocie do aplikacji listy zaczynają od góry
