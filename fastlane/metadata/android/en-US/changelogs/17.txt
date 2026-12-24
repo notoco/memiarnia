@@ -1,0 +1,2 @@
+- pinch a picture to zoom it full screen; pinch in to go back to the list
+- new icons from Tabler Icons (MIT)

@@ -1,5 +1,11 @@
 # Zmiany
 
+## 1.16 (2026-12-24)
+- obrazki w listach i galeriach powiększa się dwoma palcami: rozsunięcie od razu otwiera obrazek na pełnym ekranie
+  i powiększa go za palcami, a zsunięcie palców do pełnego widoku zamyka go i wraca do listy (można wyłączyć
+  w Ustawieniach → Gesty).
+- nowe ikony z zestawu Tabler Icons (licencja MIT) w całej aplikacji, także w menu przytrzymania wpisu.
+
 ## 1.15 (2026-12-21)
 - Mix: nowa lista na górze panelu, z najnowszymi wpisami z wybranych serwisów na przemian (z nazwą serwisu
   przy każdym wpisie); serwisy wybierasz w Ustawieniach → Mix,

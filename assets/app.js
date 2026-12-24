@@ -343,6 +343,7 @@ const DEFAULTS = {
   swipeRight: 'menu', // what a swipe to the right does: menu (side panel), favorite, share, save, off
   swipeLeft: 'favorite', // what a card swiped to the left does: favorite, share, save, off
   doubleTapZoom: true, // double tap on a picture opens it full screen
+  pinchZoom: true, // two fingers on a picture open it full screen and zoom it at once
   pinchText: true, // two fingers on a text post make all text bigger or smaller
   pictures: true, // kinds of posts shown
   films: true,
@@ -448,6 +449,9 @@ document.addEventListener('play', (event) => {
 const nearEnd = new IntersectionObserver((entries) => {
   if (entries.some((entry) => entry.isIntersecting)) loadMore();
 }, {rootMargin: '2500px'});
+
+// A Tabler icon (assets/icons, MIT license).
+const icon = (name) => element('span', {className: 'ti ti-' + name});
 
 function element(tag, properties, ...children) {
   const node = Object.assign(document.createElement(tag), properties);
@@ -563,12 +567,12 @@ function videoElement(source, poster) {
   video.setAttribute('controlsList', 'nofullscreen');
   offScreen.observe(video);
   autoPlayer.observe(video);
-  const sound = element('button', {className: 'sound' + (muted ? ' off' : ''), title: 'Dźwięk'});
+  const sound = element('button', {className: 'sound' + (muted ? ' off' : ''), title: 'Dźwięk'}, element('span', {className: 'ti'}));
   sound.onclick = () => setMuted(!muted);
   // The player's own mute control switches all videos too.
   video.addEventListener('volumechange', () => { if (video.muted !== muted) setMuted(video.muted); });
   const player = element('div', {className: 'player'}, video, sound);
-  const full = element('button', {className: 'full', title: 'Pełny ekran'});
+  const full = element('button', {className: 'full', title: 'Pełny ekran'}, element('span', {className: 'ti'}));
   full.onclick = () => {
     if (bigPlayer) {
       history.back();
@@ -588,7 +592,8 @@ function videoElement(source, poster) {
 const saveButton = (post) => shareButton(post, 'save');
 
 function shareButton(post, action = 'share') {
-  const button = element('button', {className: action, title: action === 'save' ? 'Zapisz' : 'Udostępnij'});
+  const button = element('button', {className: action, title: action === 'save' ? 'Zapisz' : 'Udostępnij'},
+    icon(action === 'save' ? 'download' : 'share'));
   button.onclick = async () => {
     button.disabled = true;
     try {
@@ -652,7 +657,7 @@ function zoomAt(scale, pointX, pointY, from = zoom) {
 
 function openPhoto(source) {
   const picture = element('img', {src: source, alt: ''});
-  const close = element('button', {className: 'close', textContent: '← Wróć', onclick: () => history.back()});
+  const close = element('button', {className: 'close', onclick: () => history.back()}, icon('arrow-left'), 'Wróć');
   photo.replaceChildren(picture, element('header', {}, close, element('span', {className: 'tools'}, saveButton({image: source}), shareButton({image: source}))));
   photo.hidden = false;
   zoom = {picture, scale: 1, x: 0, y: 0};
@@ -677,7 +682,8 @@ function openPhoto(source) {
     const touches = event.touches;
     if (touches.length === 2 && start.distance) {
       const centre = middle(touches);
-      const scale = start.scale * spread(touches) / start.distance;
+      start.ratio = spread(touches) / start.distance;
+      const scale = start.scale * start.ratio;
       // Zoom around the first centre of the fingers, then follow the fingers as they move.
       zoomAt(scale, start.centre.x, start.centre.y, start);
       zoom.x += centre.x - start.centre.x;
@@ -694,6 +700,12 @@ function openPhoto(source) {
     }
   }, {passive: false});
   photo.addEventListener('touchend', (event) => {
+    // Fingers closed on a picture that is back to its whole size: the viewer closes, back to the list.
+    if (start?.distance && start.ratio < 0.85 && zoom.scale <= 1.01) {
+      start = null;
+      history.back();
+      return;
+    }
     if (!start || event.touches.length) return;
     const tap = !start.moved && !start.distance;
     if (tap && Date.now() - lastTap < 320) {
@@ -708,11 +720,44 @@ function openPhoto(source) {
   });
 }
 
+// Two fingers on a picture in a list or a gallery: it opens full screen and grows with the fingers
+// in the same gesture; it then stays zoomed there, to be moved and zoomed further.
+{
+  let pinch = null;
+  const middle = (touches) => ({x: (touches[0].clientX + touches[1].clientX) / 2, y: (touches[0].clientY + touches[1].clientY) / 2});
+  const spread = (touches) => Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+  document.addEventListener('touchstart', (event) => {
+    if (event.touches.length !== 2 || !options.pinchZoom || !photo.hidden) return;
+    const picture = event.target.closest('article img, #viewer img');
+    const source = picture?.currentSrc || picture?.src;
+    if (!source) return;
+    openPhoto(source);
+    pinch = {centre: middle(event.touches), distance: spread(event.touches), base: {...zoom}};
+  }, {passive: true});
+  document.addEventListener('touchmove', (event) => {
+    if (!pinch || event.touches.length !== 2) return;
+    event.preventDefault();
+    const centre = middle(event.touches);
+    pinch.ratio = spread(event.touches) / pinch.distance;
+    zoomAt(pinch.base.scale * pinch.ratio, pinch.centre.x, pinch.centre.y, pinch.base);
+    zoom.x += centre.x - pinch.centre.x;
+    zoom.y += centre.y - pinch.centre.y;
+    paintZoom();
+  }, {passive: false});
+  const done = () => {
+    // Fingers closed instead of opened: the picture was not wanted bigger, so back to the list.
+    if (pinch?.ratio < 0.9 && zoom?.scale <= 1.01 && !photo.hidden) history.back();
+    pinch = null;
+  };
+  document.addEventListener('touchend', (event) => { if (event.touches.length < 2) done(); });
+  document.addEventListener('touchcancel', done);
+}
+
 function star(post) {
   const saved = () => favorites.some((item) => postId(item) === postId(post));
   const button = element('button', {className: 'star'});
   const paint = () => {
-    button.textContent = saved() ? '★' : '☆';
+    button.replaceChildren(icon(saved() ? 'star-filled' : 'star'));
     button.classList.toggle('on', saved());
   };
   button.onclick = () => {
@@ -771,7 +816,7 @@ function show(post, track = true) {
     if (!post.gallery && !post.film) onDoubleTap(image, () => openPhoto(post.image));
     if (post.gallery) image.onclick = () => openGallery(post);
     if (post.film) {
-      const button = element('button', {className: 'wide', textContent: '▶ Odtwórz film'});
+      const button = element('button', {className: 'wide'}, icon('player-play'), 'Odtwórz film');
       image.onclick = button.onclick = () => playFilm(post, image, button);
       card.append(button);
     }
@@ -785,7 +830,7 @@ function show(post, track = true) {
 
 async function openGallery(post) {
   const status = element('div', {className: 'status', textContent: 'Wczytuję…'});
-  const close = element('button', {className: 'close', textContent: '← Wróć', onclick: () => history.back()});
+  const close = element('button', {className: 'close', onclick: () => history.back()}, icon('arrow-left'), 'Wróć');
   const box = element('section', {}, status);
   main.querySelectorAll('video').forEach((video) => video.pause());
   viewer.replaceChildren(element('header', {}, close, element('h2', {textContent: post.title})), box);
@@ -1031,8 +1076,8 @@ function settingsBox() {
       };
       return element('div', {className: 'row site'},
         element('label', {}, visible, name),
-        element('button', {textContent: '↑', disabled: index === 0, onclick: () => move(-1)}),
-        element('button', {textContent: '↓', disabled: index === order.length - 1, onclick: () => move(1)}));
+        element('button', {title: 'W górę', disabled: index === 0, onclick: () => move(-1)}, icon('arrow-up')),
+        element('button', {title: 'W dół', disabled: index === order.length - 1, onclick: () => move(1)}, icon('arrow-down')));
     });
     const words = element('textarea', {className: 'words', rows: 2, value: options.words, placeholder: 'np. polityka, piłka nożna'});
     words.onchange = () => {
@@ -1106,6 +1151,7 @@ function settingsBox() {
         choice('Przesunięcie w lewo', options.swipeLeft, CARD_ACTIONS, (value) => setOption('swipeLeft', value)),
         note('Ulubione, udostępnianie i zapisywanie działają na kartę, którą przesuwasz. Przesunięcie trzeba zacząć kawałek od krawędzi ekranu, bo krawędzie należą do gestu „wstecz” Androida.'),
         check('Podwójne dotknięcie obrazka otwiera pełny ekran', options.doubleTapZoom, (value) => setOption('doubleTapZoom', value)),
+        check('Rozsuwanie palcami na obrazku powiększa go na pełnym ekranie', options.pinchZoom, (value) => setOption('pinchZoom', value)),
         check('Rozsuwanie palcami na tekście (np. Anonimowe) zmienia rozmiar tekstu', options.pinchText, (value) => setOption('pinchText', value))),
       section('Kopia',
         note('Ulubione i wszystkie ustawienia w pliku w folderze Pobrane – na nowy telefon albo po ponownej instalacji.'),
@@ -1159,10 +1205,11 @@ async function autoCheckUpdate() {
     if (!release.newer || load('updateDismissed', '') === release.latest) return;
     const bar = element('div', {id: 'update'}, 'Jest nowa wersja Memiarni: ' + release.latest + ' ',
       element('a', {href: release.url, textContent: 'Pobierz'}));
-    const close = element('button', {textContent: '✕', title: 'Zamknij', onclick: () => {
+    const close = element('button', {title: 'Zamknij', onclick: () => {
       store('updateDismissed', release.latest);
       bar.remove();
     }});
+    close.append(icon('x'));
     bar.append(close);
     document.body.append(bar);
   } catch {
@@ -1338,8 +1385,8 @@ sheet.onclick = (event) => { if (event.target === sheet) history.back(); };
 function openSheet(card) {
   const post = card.post;
   const close = () => { if (!sheet.hidden) history.back(); };
-  const item = (label, action, trip) => {
-    const button = element('button', {textContent: label});
+  const item = (symbol, label, action, trip) => {
+    const button = element('button', {}, icon(symbol), label);
     if (trip) button.dataset.trip = '1';
     button.onclick = () => {
       close();
@@ -1350,28 +1397,29 @@ function openSheet(card) {
   const button = (kind) => card.querySelector(':scope > header .' + kind);
   const items = [];
   if (button('star')) {
-    items.push(item(button('star').classList.contains('on') ? 'Usuń z ulubionych' : 'Dodaj do ulubionych',
+    const on = button('star').classList.contains('on');
+    items.push(item(on ? 'star-filled' : 'star', on ? 'Usuń z ulubionych' : 'Dodaj do ulubionych',
       () => say(button('star').onclick() ? '★ Dodano do ulubionych' : 'Usunięto z ulubionych')));
   }
-  if (button('share')) items.push(item(post.text ? 'Udostępnij tekst' : 'Udostępnij obrazek lub film', () => button('share').onclick(), true));
-  if (button('save')) items.push(item('Zapisz w galerii', () => button('save').onclick()));
+  if (button('share')) items.push(item('share', post.text ? 'Udostępnij tekst' : 'Udostępnij obrazek lub film', () => button('share').onclick(), true));
+  if (button('save')) items.push(item('download', 'Zapisz w galerii', () => button('save').onclick()));
   if (post.link) {
-    items.push(item('Udostępnij link', () => fetch('/share?text=' + encodeURIComponent((post.title ? post.title + '\n' : '') + post.link)), true));
-    items.push(item('Kopiuj link', () => {
+    items.push(item('link', 'Udostępnij link', () => fetch('/share?text=' + encodeURIComponent((post.title ? post.title + '\n' : '') + post.link)), true));
+    items.push(item('copy', 'Kopiuj link', () => {
       window.App?.copy(post.link);
       say('Skopiowano link');
     }));
-    const browser = element('a', {href: post.link, textContent: 'Otwórz w przeglądarce'});
+    const browser = element('a', {href: post.link}, icon('external-link'), 'Otwórz w przeglądarce');
     browser.addEventListener('click', () => setTimeout(close, 0));
     items.push(browser);
   }
   if (post.text) {
-    items.push(item('Kopiuj tekst', () => {
+    items.push(item('copy', 'Kopiuj tekst', () => {
       window.App?.copy(post.text);
       say('Skopiowano tekst');
     }));
   }
-  if (cardButton(card, 'hide')) items.push(item('Ukryj wpis na zawsze', () => removePost(card)));
+  if (cardButton(card, 'hide')) items.push(item('eye-off', 'Ukryj wpis na zawsze', () => removePost(card)));
   sheet.replaceChildren(element('div', {className: 'menu'},
     element('h3', {textContent: (post.site ? post.site + ': ' : '') + (post.title || 'Wpis')}), ...items));
   sheet.hidden = false;

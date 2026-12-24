@@ -1,0 +1,2 @@
+- obrazki powiększasz dwoma palcami: rozsunięcie otwiera je na pełnym ekranie, zsunięcie wraca do listy
+- nowe ikony z zestawu Tabler Icons (MIT)

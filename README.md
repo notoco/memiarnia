@@ -115,3 +115,4 @@ z obsługiwanych serwisów.
 ## Licencja
 
 Kod aplikacji: MIT, zobacz [LICENSE](LICENSE). Licencja nie obejmuje treści pobieranych z serwisów.
+Ikony: [Tabler Icons](https://tabler.io/icons), MIT, © Paweł Kuna, zobacz [assets/icons/LICENSE](assets/icons/LICENSE).
