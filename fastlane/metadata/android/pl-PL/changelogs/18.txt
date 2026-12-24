@@ -1,0 +1,4 @@
+- nowy wygląd wspólny z innymi aplikacjami autora: prawdziwa czerń, wpisy jako kafelki, menu w arkuszu od dołu
+- 18 kolorów akcentu i jedna wielkość tekstu całej aplikacji
+- motyw jak w telefonie, jasny lub ciemny
+- ustawienia na jednym ekranie, zębatka w górnym pasku

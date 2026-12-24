@@ -31,6 +31,8 @@ the dex zip keeps a fixed time (`zip -X`), and apksigner runs with `--alignment-
 branch `pl.domowe.memiarnia` (project id 90518738; a copy is on the owner's desktop as pl.domowe.memiarnia.yml).
 Merge request https://gitlab.com/fdroid/fdroiddata/-/merge_requests/63290 opened 2026-12-20 with 1.14, asking for an
 exception to the 6-month rule (public since 2026-12-19); its fork pipeline passed, including the reproducible Binaries check.
+It was closed by F-Droid on 2026-12-24 only for the 6-month rule (no exception). Submit a new merge request from the same
+fork branch after 2027-06-19, with the current version in the yml.
 fdroid rewritemeta wants the canonical field order: AntiFeatures first, Binaries right after Repo, before Builds.
 For each new version update the yml on that branch (versionName, versionCode, full commit hash, CurrentVersion*).
 
@@ -79,3 +81,4 @@ Since 1.15 the panel swipe (`swipeRight: 'menu'`) must start in the left half an
 1.15 additions: `SOURCES.Mix` (first key, `mix: true`, its own `load(feed)` fetching page N of each `options.mixSites` main list in parallel via `loadPage`, round-robin, `post.site` shown as a label; a site failing twice is dropped from that Mix feed; always endless). `loadPage` marks sites in `broken` (red dot in the panel). Long press (550 ms) on a card opens `#sheet` (closed through history, first in onpopstate); `card.post` holds the post; articles are not text-selectable. Theme `auto` asks `App.nightMode()`; `App.bars(theme)` colors root/status bar and sets light bar icons; `App.copy(text)` uses the clipboard. `autoCheckUpdate` runs 4 s after start, at most weekly (`updateChecked`, `updateDismissed`).
 Since 1.16 two fingers on a picture (`article img, #viewer img`) call `openPhoto` and keep zooming in the same gesture through document-level handlers (`options.pinchZoom`). node is not on this shell's PATH: use /home/tomasz/.local/share/fnm/node-versions/v24.20.0/installation/bin/node (fnm).
 Since 1.16 all icons are Tabler Icons (MIT, assets/icons/*.svg with assets/icons/LICENSE, credited in README), shown as CSS masks in the text color: `icon(name)` makes `span.ti.ti-<name>`; sound/full buttons swap the mask by class. Masks do not load from file:// in headless Chrome (CORS), only in the app.
+Since 1.17 the look follows DESIGN.md (shared with Przepiśnik and BrickID; Przepiśnik at ~/przepisnik is the model): app.css starts with chapter 7a copied as it is, then only roles (var(--accent) etc.), fixed colours only on pictures and films. Theme and accent are on <html> (data-theme, data-accent). Settings: one screen in settingsBox(), sheets through openSheet/choose/confirmSheet, post menu postMenu(card). Change shared values only in DESIGN.md, in all apps at once.

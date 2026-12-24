@@ -1,5 +1,15 @@
 # Zmiany
 
+## 1.17 (2026-12-24)
+- nowy wygląd, wspólny z innymi aplikacjami autora (DESIGN.md): prawdziwa czerń w ciemnym motywie, wpisy jako osobne
+  kafelki, górny pasek w kolorze tła, menu i wybory w arkuszu od dołu, powiadomienia w kolorach odwróconych;
+- 18 kolorów akcentu do wyboru (domyślnie zielony);
+- jedna „Wielkość tekstu” całej aplikacji (Mała, Zwykła, Duża, Bardzo duża); rozmiar tekstu wpisów zostaje osobno;
+- motywy: Jak w telefonie (nowa wartość domyślna), Jasny, Ciemny; dotychczasowy „czarny” to teraz ciemny;
+- ustawienia na jednym ekranie, bez zwijanych sekcji i list rozwijanych; zębatka ustawień w górnym pasku, skrajna
+  z prawej, a nie na dole panelu serwisów;
+- czyszczenie historii obejrzanych najpierw pyta; błąd wczytywania ma przycisk „Spróbuj ponownie”.
+
 ## 1.16 (2026-12-24)
 - obrazki w listach i galeriach powiększa się dwoma palcami: rozsunięcie od razu otwiera obrazek na pełnym ekranie
   i powiększa go za palcami, a zsunięcie palców do pełnego widoku zamyka go i wraca do listy (można wyłączyć

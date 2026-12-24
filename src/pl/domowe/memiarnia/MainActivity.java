@@ -63,12 +63,21 @@ public class MainActivity extends Activity {
     private WebView web;
     private FrameLayout root;
 
+    private boolean nightMode() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    // The colour of the page (DESIGN.md), behind the system bars: it follows the theme, not the accent.
+    private static int ground(boolean dark) {
+        return dark ? 0xff000000 : 0xfff2f6f0;
+    }
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         web = new WebView(this);
         root = new FrameLayout(this);
-        root.setBackgroundColor(0xff08080a);
+        root.setBackgroundColor(ground(nightMode()));
         root.addView(web);
         root.setOnApplyWindowInsetsListener((View view, WindowInsets insets) -> {
             view.setPadding(insets.getSystemWindowInsetLeft(), insets.getSystemWindowInsetTop(),
@@ -88,7 +97,7 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(Color.TRANSPARENT);
         getWindow().setNavigationBarContrastEnforced(false);
 
-        web.setBackgroundColor(0xff08080a);
+        web.setBackgroundColor(ground(nightMode()));
         WebSettings settings = web.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
@@ -148,15 +157,14 @@ public class MainActivity extends Activity {
         // True when Android is in dark mode, for the "as the system" theme.
         @JavascriptInterface
         public boolean nightMode() {
-            return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
-                    == Configuration.UI_MODE_NIGHT_YES;
+            return MainActivity.this.nightMode();
         }
 
         // The page's background color behind the system bars, with dark or light bar icons to match.
         @JavascriptInterface
         public void bars(String theme) {
             boolean light = "light".equals(theme);
-            int color = light ? 0xffececf0 : "black".equals(theme) ? 0xff000000 : 0xff08080a;
+            int color = ground(!light);
             runOnUiThread(() -> {
                 root.setBackgroundColor(color);
                 web.setBackgroundColor(color);

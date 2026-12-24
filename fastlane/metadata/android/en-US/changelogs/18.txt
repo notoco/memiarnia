@@ -1,0 +1,4 @@
+- new look shared with the author's other apps: true black, posts as tiles, menus in a bottom sheet
+- 18 accent colours and one text size for the whole app
+- theme as the phone, light or dark
+- settings on one screen, gear in the top bar

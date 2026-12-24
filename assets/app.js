@@ -330,10 +330,11 @@ let paging = load('paging', false);
 
 // Everything else the settings screen changes. New options get their default from here.
 const DEFAULTS = {
-  theme: 'dark', // dark, black, light, auto (as Android's dark mode)
+  theme: 'auto', // auto (as Android's dark mode), light, dark
+  accent: 'green', // a key of ACCENTS
   autoUpdate: true, // looks for a newer release once a week
   mixSites: ['9GAG', 'Demoty', 'Jbzd', 'Kwejk', 'Mistrzowie', 'Faktopedia', 'Imgflip', 'Lemmy'], // sites in the Mix list
-  textSize: 1, // scale of titles
+  textSize: 1, // scale of all the text of the app: 0.9, 1, 1.15 or 1.3 (DESIGN.md)
   storySize: 1, // scale of the text of text posts (Anonimowe, Piekielni); pinching changes this one
   compact: false, // cards without gaps and frames
   seen: 'dim', // what happens to posts already seen: dim, hide, off
@@ -352,6 +353,15 @@ const DEFAULTS = {
   keepSound: false, // the sound switch is remembered between starts (otherwise always off at start)
   saveData: true, // on mobile data: no autoplay, films are not fetched ahead
 };
+// The accents of DESIGN.md, shared by the apps; the key is stored, not the colour.
+const ACCENTS = {
+  green: 'Zielony', emerald: 'Szmaragdowy', teal: 'Morski', cyan: 'Turkusowy', azure: 'Błękitny', blue: 'Niebieski',
+  indigo: 'Indygo', violet: 'Fioletowy', purple: 'Purpurowy', magenta: 'Fuksja', pink: 'Różowy', crimson: 'Malinowy',
+  red: 'Czerwony', orange: 'Pomarańczowy', amber: 'Bursztynowy', yellow: 'Żółty', lime: 'Limonkowy', graphite: 'Grafitowy',
+};
+const knownAccent = (name) => Object.hasOwn(ACCENTS, name) ? name : 'green';
+const TEXT_SIZES = [[0.9, 'Mała'], [1, 'Zwykła'], [1.15, 'Duża'], [1.3, 'Bardzo duża']];
+
 const storedOptions = load('options', {});
 const options = {...DEFAULTS, ...storedOptions};
 // 1.14 test builds had one size for both, changed by pinching text posts: it belongs to the text.
@@ -364,6 +374,13 @@ if (options.swipeMenu === false) options.swipeRight = 'off';
 if (options.swipeFavorite === false) options.swipeLeft = 'off';
 delete options.swipeMenu;
 delete options.swipeFavorite;
+// Up to 1.16: a separate black theme and title sizes of their own. Black is now the dark theme, and the
+// title size is the size of all the text, the nearest of the four.
+if (options.theme === 'black') options.theme = 'dark';
+if (!['auto', 'light', 'dark'].includes(options.theme)) options.theme = 'auto';
+options.accent = knownAccent(options.accent);
+options.textSize = TEXT_SIZES.map(([size]) => size)
+  .reduce((best, size) => Math.abs(size - Number(options.textSize)) < Math.abs(best - Number(options.textSize)) ? size : best, 1);
 
 function setOption(name, value) {
   options[name] = value;
@@ -372,8 +389,10 @@ function setOption(name, value) {
 }
 
 function applyOptions() {
-  const theme = options.theme === 'auto' ? (window.App?.nightMode?.() === false ? 'light' : 'dark') : options.theme;
-  document.body.dataset.theme = theme;
+  const night = window.App?.nightMode ? window.App.nightMode() : matchMedia('(prefers-color-scheme: dark)').matches;
+  const theme = options.theme === 'auto' ? (night ? 'dark' : 'light') : options.theme;
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.accent = knownAccent(options.accent);
   window.App?.bars?.(theme);
   document.body.classList.toggle('compact', options.compact);
   document.body.classList.toggle('no-seen', options.seen !== 'dim');
@@ -452,6 +471,10 @@ const nearEnd = new IntersectionObserver((entries) => {
 
 // A Tabler icon (assets/icons, MIT license).
 const icon = (name) => element('span', {className: 'ti ti-' + name});
+// A round button with only an icon; its name is for the screen reader.
+const iconButton = (name, label, onclick, disabled = false, extra = '') => element('button',
+  {className: ('icon ' + extra).trim(), title: label, ariaLabel: label, disabled, onclick}, icon(name));
+const spinner = () => element('div', {className: 'spinner', role: 'status', ariaLabel: 'Wczytuję'});
 
 function element(tag, properties, ...children) {
   const node = Object.assign(document.createElement(tag), properties);
@@ -592,7 +615,8 @@ function videoElement(source, poster) {
 const saveButton = (post) => shareButton(post, 'save');
 
 function shareButton(post, action = 'share') {
-  const button = element('button', {className: action, title: action === 'save' ? 'Zapisz' : 'Udostępnij'},
+  const label = action === 'save' ? 'Zapisz' : 'Udostępnij';
+  const button = element('button', {className: action + ' icon', title: label, ariaLabel: label},
     icon(action === 'save' ? 'download' : 'share'));
   button.onclick = async () => {
     button.disabled = true;
@@ -657,7 +681,7 @@ function zoomAt(scale, pointX, pointY, from = zoom) {
 
 function openPhoto(source) {
   const picture = element('img', {src: source, alt: ''});
-  const close = element('button', {className: 'close', onclick: () => history.back()}, icon('arrow-left'), 'Wróć');
+  const close = iconButton('arrow-left', 'Wróć', () => history.back());
   photo.replaceChildren(picture, element('header', {}, close, element('span', {className: 'tools'}, saveButton({image: source}), shareButton({image: source}))));
   photo.hidden = false;
   zoom = {picture, scale: 1, x: 0, y: 0};
@@ -755,10 +779,11 @@ function openPhoto(source) {
 
 function star(post) {
   const saved = () => favorites.some((item) => postId(item) === postId(post));
-  const button = element('button', {className: 'star'});
+  // Turned on it shows the accent, not another shape (DESIGN.md).
+  const button = element('button', {className: 'star icon', title: 'Ulubione', ariaLabel: 'Ulubione'}, icon('star'));
   const paint = () => {
-    button.replaceChildren(icon(saved() ? 'star-filled' : 'star'));
     button.classList.toggle('on', saved());
+    button.ariaPressed = String(saved());
   };
   button.onclick = () => {
     favorites = saved() ? favorites.filter((item) => postId(item) !== postId(post)) : [post, ...favorites];
@@ -777,7 +802,7 @@ async function playFilm(post, poster, button) {
     const source = attr(page, 'video source', 'src') || attr(page, 'video', 'src');
     if (!source) {
       // An embedded player (YouTube and the like): only the browser can show it.
-      button.replaceWith(element('a', {className: 'wide', href: post.link, textContent: 'Otwórz film w przeglądarce'}));
+      button.replaceWith(element('a', {className: 'button quiet', href: post.link}, icon('external-link'), 'Otwórz film w przeglądarce'));
       return;
     }
     const player = videoElement(resolve(source, post.link), post.image);
@@ -816,21 +841,21 @@ function show(post, track = true) {
     if (!post.gallery && !post.film) onDoubleTap(image, () => openPhoto(post.image));
     if (post.gallery) image.onclick = () => openGallery(post);
     if (post.film) {
-      const button = element('button', {className: 'wide'}, icon('player-play'), 'Odtwórz film');
+      const button = element('button', {className: 'button quiet'}, icon('player-play'), 'Odtwórz film');
       image.onclick = button.onclick = () => playFilm(post, image, button);
       card.append(button);
     }
   }
   if (post.gallery) {
     const count = typeof post.gallery === 'number' ? ' (' + post.gallery + ')' : '';
-    card.append(element('button', {className: 'wide', textContent: 'Pokaż całą galerię' + count, onclick: () => openGallery(post)}));
+    card.append(element('button', {className: 'button quiet', textContent: 'Pokaż całą galerię' + count, onclick: () => openGallery(post)}));
   }
   return card;
 }
 
 async function openGallery(post) {
-  const status = element('div', {className: 'status', textContent: 'Wczytuję…'});
-  const close = element('button', {className: 'close', onclick: () => history.back()}, icon('arrow-left'), 'Wróć');
+  const status = element('div', {className: 'status'}, spinner());
+  const close = iconButton('arrow-left', 'Wróć', () => history.back());
   const box = element('section', {}, status);
   main.querySelectorAll('video').forEach((video) => video.pause());
   viewer.replaceChildren(element('header', {}, close, element('h2', {textContent: post.title})), box);
@@ -874,12 +899,15 @@ async function openGallery(post) {
     console.log('galeria: błąd ' + error.message);
     status.textContent = 'Nie udało się wczytać (' + error.message + ').';
   }
-  if (!found) status.append(element('a', {className: 'wide', href: post.link, textContent: 'Otwórz w przeglądarce'}));
+  if (!found) status.append(element('br'), element('a', {className: 'button quiet', href: post.link}, icon('external-link'), 'Otwórz w przeglądarce'));
 }
 
 window.onpopstate = () => {
   if (!sheet.hidden) {
     sheet.hidden = true;
+    const then = afterSheet;
+    afterSheet = null;
+    then?.();
     return;
   }
   if (!photo.hidden) {
@@ -930,7 +958,7 @@ async function loadMore() {
   const source = SOURCES[current.name];
   const name = current.key;
   feed.busy = true;
-  feed.status.textContent = 'Wczytuję…';
+  feed.status.replaceChildren(spinner());
   try {
     const address = source.mix ? 'mix' : feed.list.url(feed.page, feed.cursors[feed.page]);
     const result = source.mix ? await source.load(feed) : await loadPage(current.name, address);
@@ -965,7 +993,9 @@ async function loadMore() {
     console.log(name + ': błąd ' + error.message);
     feed.busy = false;
     feed.failed = true;
-    feed.status.textContent = 'Nie udało się wczytać (' + error.message + '). Dotknij, aby spróbować ponownie.';
+    // One sentence about what failed and a button to try again; a tap anywhere on it tries again too.
+    feed.status.replaceChildren(element('div', {textContent: 'Nie udało się wczytać (' + error.message + ').'}),
+      element('button', {className: 'button', textContent: 'Spróbuj ponownie'}));
   }
 }
 
@@ -980,9 +1010,9 @@ function drawPager(feed, hasNext) {
     loadMore();
   };
   feed.pager.replaceChildren(
-    element('button', {textContent: '‹ Wstecz', disabled: feed.page === 1, onclick: () => go(feed.page - 1)}),
+    element('button', {className: 'button quiet', textContent: 'Wstecz', disabled: feed.page === 1, onclick: () => go(feed.page - 1)}),
     element('span', {textContent: 'Strona ' + feed.page}),
-    element('button', {textContent: 'Dalej ›', disabled: !hasNext, onclick: () => go(feed.page + 1)}));
+    element('button', {className: 'button quiet', textContent: 'Dalej', disabled: !hasNext, onclick: () => go(feed.page + 1)}));
 }
 
 function newFeed(list, key) {
@@ -1006,24 +1036,24 @@ function forgetFeeds() {
 function favoritesBox() {
   const box = element('section', {});
   if (!favorites.length) {
-    box.append(element('div', {className: 'status', textContent: 'Dotknij ☆ przy obrazku, żeby go tu zapisać.'}));
+    box.append(element('div', {className: 'status empty'}, icon('star'), 'Dotknij gwiazdki przy wpisie, żeby go tu zapisać.'));
     return box;
   }
   const cards = favorites.map((post) => show(post, false));
   const none = element('div', {className: 'status', textContent: 'Nic nie pasuje', hidden: true});
-  const search = element('input', {type: 'search', className: 'search', placeholder: 'Szukaj w ulubionych…'});
+  const search = element('input', {type: 'search', placeholder: 'Szukaj w ulubionych…', ariaLabel: 'Szukaj w ulubionych'});
   search.oninput = () => {
     const query = plain(search.value.trim());
     cards.forEach((card) => { card.hidden = !card.dataset.title.includes(query); });
     none.hidden = cards.some((card) => !card.hidden);
   };
-  box.append(search, ...cards, none);
+  box.append(element('div', {className: 'search'}, icon('search'), search), ...cards, none);
   return box;
 }
 
-// Text sizes in the settings; one set by pinching is shown as its percent.
+// Sizes of the text of text posts; one set by pinching is shown as its percent.
 function textSizes(current) {
-  const sizes = [['0.9', 'mały'], ['1', 'zwykły'], ['1.15', 'duży'], ['1.3', 'bardzo duży'], ['1.6', 'ogromny']];
+  const sizes = [['0.9', 'Mały'], ['1', 'Zwykły'], ['1.15', 'Duży'], ['1.3', 'Bardzo duży'], ['1.6', 'Ogromny']];
   if (!sizes.some(([value]) => Number(value) === current)) {
     sizes.push([String(current), Math.round(current * 100) + '%']);
     sizes.sort((a, b) => a[0] - b[0]);
@@ -1032,145 +1062,203 @@ function textSizes(current) {
 }
 
 // What a swipe can do to a card.
-const CARD_ACTIONS = [['favorite', 'dodaj do ulubionych'], ['share', 'udostępnij'], ['save', 'zapisz w galerii'],
-  ['hide', 'ukryj wpis na zawsze'], ['off', 'nic']];
+const CARD_ACTIONS = [['favorite', 'Dodaj do ulubionych'], ['share', 'Udostępnij'], ['save', 'Zapisz w galerii'],
+  ['hide', 'Ukryj wpis na zawsze'], ['off', 'Nic']];
 
-// Settings in folding sections; each change is stored at once.
-const openSections = new Set();
+const serwisy = (count) => count + (count === 1 ? ' serwis'
+  : [2, 3, 4].includes(count % 10) && ![12, 13, 14].includes(count % 100) ? ' serwisy' : ' serwisów');
 
+// The accent picker of DESIGN.md: 18 circles, each in its own accent for the theme now on.
+function accentPicker(current, change) {
+  const box = element('div', {className: 'swatches'});
+  for (const [name, label] of Object.entries(ACCENTS)) {
+    const swatch = element('button', {className: 'swatch', title: label, ariaLabel: label, ariaPressed: String(name === knownAccent(current)),
+      onclick: () => change(name)}, element('i'));
+    swatch.dataset.accent = name;
+    box.append(swatch);
+  }
+  return box;
+}
+
+// Settings laid out as DESIGN.md says (chapter 6): the shared sections first and last, the app's own between them.
+// Each change is stored and works at once; the place on the screen stays.
 function settingsBox() {
   const box = element('section', {className: 'settings'});
-  const section = (title, ...rows) => {
-    const details = element('details', {open: openSections.has(title)}, element('summary', {textContent: title}), ...rows);
-    details.ontoggle = () => { if (details.open) openSections.add(title); else openSections.delete(title); };
-    return details;
-  };
-  const check = (label, value, change) => {
+  const heading = (text) => element('h2', {textContent: text});
+  const hint = (text) => element('p', {className: 'hint', textContent: text});
+  const check = (label, value, change, more) => {
     const input = element('input', {type: 'checkbox', checked: value});
     input.onchange = () => change(input.checked);
-    return element('div', {className: 'row'}, element('label', {}, input, label));
+    return element('label', {className: 'tile'}, input,
+      element('span', {className: 'words'}, label, ...(more ? [element('small', {textContent: more})] : [])));
   };
-  const choice = (label, value, choices, change) => {
-    const select = element('select', {}, ...choices.map(([key, text]) => element('option', {value: key, textContent: text, selected: key === value})));
-    select.onchange = () => change(select.value);
-    return element('div', {className: 'row'}, element('label', {}, element('span', {textContent: label}), select));
+  // A tile with the name and the value under it, opening a sheet.
+  const opener = (label, value, onclick) => element('button', {className: 'tile', onclick},
+    element('span', {className: 'words'}, label, element('small', {textContent: value})), icon('chevron-right'));
+  const pick = (label, value, choices, change) => opener(label, choices.find(([key]) => key === value)?.[1] ?? value,
+    () => choose(label, choices, value, (chosen) => {
+      change(chosen);
+      redraw();
+    }));
+  const chip = (label, onclick, symbol) => element('button', {className: 'chip', onclick}, icon(symbol), label);
+  const choiceChip = (on, label, onclick, content) => element('button', {className: (content ? 'chip letter' : 'chip bare') + (on ? ' on' : ''),
+    title: label, ariaLabel: label, ariaPressed: String(on), onclick}, content || icon(onclick.symbol));
+  const option = (name, value, more) => (change) => {
+    setOption(name, value ?? change);
+    more?.();
   };
-  const action = (label, onclick) => element('button', {className: 'action', textContent: label, onclick});
-  const note = (text) => element('p', {className: 'note', textContent: text});
 
-  const redraw = () => {
-    store('order', order);
-    store('hidden', [...hidden]);
-    const siteRows = order.map((name, index) => {
+  // The sites in the panel and their order, in a sheet: a box to tick, the name, arrows up and down.
+  const sitesSheet = () => {
+    const list = element('div', {});
+    const draw = () => list.replaceChildren(...order.map((name, index) => {
       const visible = element('input', {type: 'checkbox', checked: !hidden.has(name)});
       visible.onchange = () => {
         if (visible.checked) hidden.delete(name);
         else hidden.add(name);
-        redraw();
-        drawTabs();
+        changed();
       };
       const move = (step) => {
         [order[index], order[index + step]] = [order[index + step], order[index]];
-        redraw();
-        drawTabs();
+        changed();
       };
-      return element('div', {className: 'row site'},
-        element('label', {}, visible, name),
-        element('button', {title: 'W górę', disabled: index === 0, onclick: () => move(-1)}, icon('arrow-up')),
-        element('button', {title: 'W dół', disabled: index === order.length - 1, onclick: () => move(1)}, icon('arrow-down')));
-    });
-    const words = element('textarea', {className: 'words', rows: 2, value: options.words, placeholder: 'np. polityka, piłka nożna'});
+      return element('div', {className: 'order'}, element('label', {}, visible, element('span', {className: 'words', textContent: name})),
+        iconButton('arrow-up', 'W górę', () => move(-1), index === 0),
+        iconButton('arrow-down', 'W dół', () => move(1), index === order.length - 1));
+    }));
+    const changed = () => {
+      redraw();
+      drawTabs();
+      draw();
+    };
+    draw();
+    openSheet('Serwisy i kolejność', hint('Zaznaczone serwisy są w panelu; strzałki zmieniają ich kolejność.'), list);
+  };
+  const mixSheet = () => openSheet('Mix',
+    hint('Lista Mix zbiera najnowsze wpisy z zaznaczonych serwisów, na przemian. Wczytuje stronę z każdego naraz, więc im więcej serwisów, tym dłużej.'),
+    ...order.filter((name) => !SOURCES[name]?.mix).map((name) => check(name, options.mixSites.includes(name), (value) => {
+      setOption('mixSites', value ? [...options.mixSites, name] : options.mixSites.filter((site) => site !== name));
+      forgetFeeds();
+      redraw();
+    })));
+
+  const redraw = () => {
+    store('order', order);
+    store('hidden', [...hidden]);
+    const shown = order.filter((name) => !hidden.has(name));
+    const words = element('textarea', {rows: 2, value: options.words, placeholder: 'np. polityka, piłka nożna', ariaLabel: 'Filtr słów'});
     words.onchange = () => {
       setOption('words', words.value);
       forgetFeeds();
     };
-    const version = window.App?.version() || '?';
-    const update = element('div', {className: 'row note-row'});
+    const update = element('p', {className: 'line hint'});
+    const themes = [['auto', 'Jak w telefonie', 'device-mobile'], ['light', 'Jasny', 'sun'], ['dark', 'Ciemny', 'moon']];
+    const again = () => {
+      forgetFeeds();
+      redraw();
+    };
     box.replaceChildren(
-      section('Serwisy',
-        choice('Po uruchomieniu', options.start, [['', 'ostatnio otwarty'], ...order.filter((name) => !hidden.has(name)).map((name) => [name, name])],
-          (value) => setOption('start', value)),
-        check('Strony zamiast przewijania bez końca', paging, (value) => {
-          paging = value;
-          store('paging', paging);
-          forgetFeeds();
-        }),
-        note('Zaznacz, które serwisy mają być w panelu, i ułóż je strzałkami.'),
-        ...siteRows),
-      section('Mix',
-        note('Lista Mix zbiera najnowsze wpisy z zaznaczonych serwisów, na przemian. Wczytuje po stronie z każdego naraz, więc im więcej serwisów, tym dłużej.'),
-        ...order.filter((name) => !SOURCES[name]?.mix).map((name) => check(name, options.mixSites.includes(name), (value) => {
-          setOption('mixSites', value ? [...options.mixSites, name] : options.mixSites.filter((site) => site !== name));
-          forgetFeeds();
-        }))),
-      section('Wygląd',
-        choice('Motyw', options.theme, [['auto', 'jak w systemie'], ['dark', 'ciemny'], ['black', 'czarny (AMOLED)'], ['light', 'jasny']], (value) => setOption('theme', value)),
-        choice('Rozmiar tytułów', String(options.textSize), textSizes(options.textSize),
-          (value) => setOption('textSize', Number(value))),
-        choice('Rozmiar tekstu wpisów', String(options.storySize), textSizes(options.storySize),
-          (value) => setOption('storySize', Number(value))),
-        note('Tekst wpisów (Anonimowe, Piekielni) powiększysz też, rozsuwając na nim palce.'),
-        check('Kompaktowe karty (bez odstępów i ramek)', options.compact, (value) => setOption('compact', value))),
-      section('Obejrzane wpisy',
-        choice('Wpisy już widziane', options.seen, [['dim', 'przyciemnij'], ['hide', 'ukryj'], ['off', 'bez zmian']], (value) => {
-          setOption('seen', value);
-          forgetFeeds();
-        }),
-        element('div', {className: 'row buttons'}, action('Wyczyść historię obejrzanych (' + seenSet.size + ')', () => {
-          seenSet.clear();
-          store('seen', []);
-          forgetFeeds();
+      element('header', {className: 'head'}, iconButton('arrow-left', 'Wstecz', leaveSettings), element('h1', {textContent: 'Ustawienia'})),
+      heading('Wygląd'),
+      element('div', {className: 'chips'}, ...themes.map(([value, label, symbol]) => {
+        const change = () => {
+          setOption('theme', value);
           redraw();
-          say('Historia obejrzanych wyczyszczona');
-        }))),
-      section('Co pokazywać',
-        check('Obrazki i galerie', options.pictures, (value) => { setOption('pictures', value); forgetFeeds(); }),
-        check('Filmy', options.films, (value) => { setOption('films', value); forgetFeeds(); }),
-        check('Teksty (Anonimowe, Piekielni)', options.stories, (value) => { setOption('stories', value); forgetFeeds(); }),
-        element('div', {className: 'row buttons'}, action('Przywróć ukryte wpisy (' + removed.size + ')', () => {
+        };
+        change.symbol = symbol;
+        return choiceChip(options.theme === value, label, change);
+      })),
+      heading('Kolor akcentu'),
+      accentPicker(options.accent, (name) => {
+        setOption('accent', name);
+        redraw();
+      }),
+      heading('Wielkość tekstu'),
+      element('div', {className: 'chips'}, ...TEXT_SIZES.map(([size, label]) => choiceChip(options.textSize === size, label, () => {
+        setOption('textSize', size);
+        redraw();
+      }, element('span', {textContent: 'A'})))),
+
+      heading('Serwisy'),
+      opener('Serwisy i kolejność', shown.length + ' z ' + order.length, sitesSheet),
+      opener('Mix', serwisy(mixSites().length), mixSheet),
+      pick('Po uruchomieniu', options.start, [['', 'Ostatnio otwarty'], ...shown.map((name) => [name, name])], option('start')),
+      check('Strony zamiast przewijania bez końca', paging, (value) => {
+        paging = value;
+        store('paging', paging);
+        forgetFeeds();
+      }),
+
+      heading('Wpisy'),
+      check('Obrazki i galerie', options.pictures, option('pictures', undefined, forgetFeeds)),
+      check('Filmy', options.films, option('films', undefined, forgetFeeds)),
+      check('Teksty', options.stories, option('stories', undefined, forgetFeeds), 'Anonimowe, Piekielni'),
+      check('Kompaktowe karty', options.compact, option('compact'), 'Bez odstępów i zaokrągleń'),
+      pick('Już widziane', options.seen, [['dim', 'Przyciemnij tytuł'], ['hide', 'Ukryj'], ['off', 'Bez zmian']],
+        option('seen', undefined, forgetFeeds)),
+      pick('Rozmiar tekstu wpisów', String(options.storySize), textSizes(options.storySize),
+        (value) => setOption('storySize', Number(value))),
+
+      heading('Filtr słów'),
+      hint('Wpisy, których tytuł lub tekst zawiera któreś z tych słów, nie będą pokazywane. Oddziel je przecinkami; wielkość liter i polskie znaki nie mają znaczenia.'),
+      words,
+
+      heading('Filmy'),
+      check('Odtwarzaj same, gdy są na ekranie', options.autoplay, option('autoplay')),
+      check('Zapętlaj filmy', options.loop, option('loop')),
+      check('Pamiętaj włączony dźwięk', options.keepSound, option('keepSound', undefined, () => store('muted', muted)),
+        'Bez tego po uruchomieniu dźwięk jest zawsze wyłączony'),
+      check('Oszczędzaj dane komórkowe', options.saveData, option('saveData'), 'Na danych komórkowych filmy tylko po dotknięciu'),
+
+      heading('Gesty'),
+      pick('Przesunięcie w prawo', options.swipeRight, [['menu', 'Panel z serwisami'], ...CARD_ACTIONS], option('swipeRight')),
+      pick('Przesunięcie w lewo', options.swipeLeft, CARD_ACTIONS, option('swipeLeft')),
+      check('Podwójne dotknięcie powiększa obrazek', options.doubleTapZoom, option('doubleTapZoom')),
+      check('Rozsuwanie palcami powiększa obrazek', options.pinchZoom, option('pinchZoom')),
+      check('Rozsuwanie palcami zmienia rozmiar tekstu wpisów', options.pinchText, option('pinchText')),
+
+      heading('Historia'),
+      element('div', {className: 'chips'},
+        chip('Wyczyść obejrzane (' + seenSet.size + ')', () => confirmSheet('Wyczyścić historię obejrzanych?',
+          'Wszystkie wpisy znów będą wyglądać na nowe.', 'Wyczyść', () => {
+            seenSet.clear();
+            store('seen', []);
+            again();
+            say('Historia obejrzanych wyczyszczona');
+          }), 'trash'),
+        chip('Przywróć ukryte (' + removed.size + ')', () => {
           removed.clear();
           store('removed', []);
-          forgetFeeds();
-          redraw();
+          again();
           say('Ukryte wpisy wrócą na listy');
-        }))),
-      section('Filmy',
-        check('Odtwarzaj automatycznie, gdy film jest na ekranie', options.autoplay, (value) => setOption('autoplay', value)),
-        check('Zapętlaj filmy', options.loop, (value) => setOption('loop', value)),
-        check('Pamiętaj włączony dźwięk po ponownym uruchomieniu', options.keepSound, (value) => {
-          setOption('keepSound', value);
-          store('muted', muted);
-        }),
-        check('Oszczędzaj dane komórkowe (filmy tylko po dotknięciu)', options.saveData, (value) => setOption('saveData', value)),
-        note('Bez pamiętania dźwięk po uruchomieniu jest zawsze wyłączony; włączasz go głośnikiem na filmie.')),
-      section('Filtr słów',
-        note('Wpisy, których tytuł lub tekst zawiera któreś z tych słów, nie będą pokazywane. Oddziel je przecinkami. Wielkość liter i polskie znaki nie mają znaczenia.'),
-        element('div', {className: 'row'}, words)),
-      section('Gesty',
-        choice('Przesunięcie w prawo', options.swipeRight, [['menu', 'panel z serwisami'], ...CARD_ACTIONS], (value) => setOption('swipeRight', value)),
-        choice('Przesunięcie w lewo', options.swipeLeft, CARD_ACTIONS, (value) => setOption('swipeLeft', value)),
-        note('Ulubione, udostępnianie i zapisywanie działają na kartę, którą przesuwasz. Przesunięcie trzeba zacząć kawałek od krawędzi ekranu, bo krawędzie należą do gestu „wstecz” Androida.'),
-        check('Podwójne dotknięcie obrazka otwiera pełny ekran', options.doubleTapZoom, (value) => setOption('doubleTapZoom', value)),
-        check('Rozsuwanie palcami na obrazku powiększa go na pełnym ekranie', options.pinchZoom, (value) => setOption('pinchZoom', value)),
-        check('Rozsuwanie palcami na tekście (np. Anonimowe) zmienia rozmiar tekstu', options.pinchText, (value) => setOption('pinchText', value))),
-      section('Kopia',
-        note('Ulubione i wszystkie ustawienia w pliku w folderze Pobrane – na nowy telefon albo po ponownej instalacji.'),
-        element('div', {className: 'row buttons'},
-          action('Eksportuj ulubione i ustawienia', saveBackup),
-          action('Importuj z pliku', () => {
-            ownTrip = Date.now(); // the file picker is a trip out of the app
-            window.App?.pick();
-          }))),
-      section('O aplikacji',
-        note('Memiarnia ' + version + ' – lekki czytnik serwisów z memami, bez reklam i śledzenia.'),
-        element('div', {className: 'row buttons'},
-          action('Sprawdź aktualizacje', () => checkUpdate(update)),
-          element('a', {className: 'action', href: 'https://github.com/notoco/memiarnia', textContent: 'Strona projektu (GitHub)'})),
-        update,
-        check('Sprawdzaj aktualizacje sam (raz w tygodniu)', options.autoUpdate, (value) => setOption('autoUpdate', value))));
+        }, 'arrow-back-up')),
+
+      heading('Kopia zapasowa'),
+      hint('Ulubione i wszystkie ustawienia w jednym pliku w Pobranych – na nowy telefon albo po ponownej instalacji.'),
+      element('div', {className: 'chips'},
+        chip('Zapisz', saveBackup, 'download'),
+        chip('Wczytaj', () => {
+          ownTrip = Date.now(); // the file picker is a trip out of the app
+          window.App?.pick();
+        }, 'upload')),
+
+      heading('O aplikacji'),
+      element('p', {textContent: 'Memiarnia ' + (window.App?.version() || '?')}),
+      hint('Lekki czytnik serwisów z memami, bez reklam i śledzenia. Wpisy pochodzą z serwisów i należą do ich autorów.'),
+      element('div', {className: 'chips'},
+        chip('Sprawdź aktualizacje', () => checkUpdate(update), 'refresh'),
+        element('a', {className: 'chip', href: 'https://github.com/notoco/memiarnia'}, icon('external-link'), 'Strona projektu')),
+      update,
+      check('Sprawdzaj aktualizacje sam, raz w tygodniu', options.autoUpdate, option('autoUpdate')));
   };
   redraw();
   return box;
+}
+
+// The arrow of the settings: back to the site they were opened from.
+function leaveSettings() {
+  if (returnTo !== null) history.back();
+  else open(order.find((name) => SOURCES[name] && !hidden.has(name)) || FAVORITES);
 }
 
 // Compares this version with the latest release on GitHub.
@@ -1203,14 +1291,12 @@ async function autoCheckUpdate() {
     const release = await latestRelease();
     store('updateChecked', Date.now());
     if (!release.newer || load('updateDismissed', '') === release.latest) return;
-    const bar = element('div', {id: 'update'}, 'Jest nowa wersja Memiarni: ' + release.latest + ' ',
+    const bar = element('div', {id: 'update'}, element('span', {textContent: 'Jest nowa wersja Memiarni: ' + release.latest}),
       element('a', {href: release.url, textContent: 'Pobierz'}));
-    const close = element('button', {title: 'Zamknij', onclick: () => {
+    bar.append(iconButton('x', 'Zamknij', () => {
       store('updateDismissed', release.latest);
       bar.remove();
-    }});
-    close.append(icon('x'));
-    bar.append(close);
+    }));
     document.body.append(bar);
   } catch {
     // No network now: next start tries again.
@@ -1248,9 +1334,9 @@ function restoreBackup(body) {
   location.reload();
 }
 
-// A short message at the top of the settings, instead of a browser dialog.
+// A message instead of a browser dialog; it stays a little longer than a short one.
 function alertLine(text) {
-  document.querySelector('.settings')?.prepend(element('div', {className: 'status', textContent: text}));
+  say(text, 4000);
 }
 
 function drawTabs() {
@@ -1270,17 +1356,15 @@ function drawTabs() {
     }
     open(name);
   }});
-  const icon = (name, kind) => element('button', {className: name === current?.name ? 'on' : '', title: LABELS[name], onclick: () => openExtra(name)},
-    element('span', {className: 'icon ' + kind}));
-  const settings = tab(SETTINGS);
-  settings.textContent = LABELS[SETTINGS];
-  settings.classList.add('last');
-  sites.replaceChildren(...order.filter((name) => !hidden.has(name)).map(tab), settings);
+  // Settings are in the top bar now, not at the bottom of the panel.
+  sites.replaceChildren(...order.filter((name) => !hidden.has(name)).map(tab));
   siteName.textContent = LABELS[current?.name] || current?.name || '';
   // Opening the list that is already open reloads it from the first page, at the top.
-  const reload = element('button', {title: 'Odśwież', disabled: !current?.feed, onclick: () => open(current.name)},
-    element('span', {className: 'icon reload'}));
-  fixed.replaceChildren(icon(FAVORITES, 'star'), reload);
+  // The gear of the settings is always the last on the right, in each of the apps (DESIGN.md).
+  fixed.replaceChildren(
+    iconButton('star', LABELS[FAVORITES], () => openExtra(FAVORITES), false, current?.name === FAVORITES ? 'on' : ''),
+    iconButton('refresh', 'Odśwież', () => open(current.name), !current?.feed),
+    iconButton('settings', LABELS[SETTINGS], () => openExtra(SETTINGS)));
 }
 
 document.getElementById('menu').onclick = () => openDrawer();
@@ -1359,8 +1443,9 @@ function open(name, listIndex) {
     main.append(box);
   }
   box.hidden = false;
+  document.body.classList.toggle('in-settings', name === SETTINGS);
   sub.replaceChildren(...(source?.lists.length > 1 ? source.lists.map((list, position) => element('button', {
-    textContent: list.label, className: position === index ? 'on' : '', onclick: () => open(name, position)})) : []));
+    textContent: list.label, className: position === index ? 'chip on' : 'chip', onclick: () => open(name, position)})) : []));
   window.scrollTo(0, current.feed?.scroll || 0);
   topBar.classList.remove('away');
   drawTabs();
@@ -1371,22 +1456,56 @@ function open(name, listIndex) {
 const toast = element('div', {id: 'toast', hidden: true});
 document.body.append(toast);
 let toastTimer = 0;
-function say(text) {
+function say(text, time = 1600) {
   toast.textContent = text;
   toast.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast.hidden = true; }, 1600);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, time);
 }
 
 // Holding a finger on a post opens a menu with everything that can be done with it.
 const sheet = element('div', {id: 'sheet', hidden: true});
 document.body.append(sheet);
-sheet.onclick = (event) => { if (event.target === sheet) history.back(); };
-function openSheet(card) {
+sheet.onclick = (event) => { if (event.target === sheet) closeSheet(); };
+let afterSheet = null;
+
+// A sheet from the bottom with a title and a cross; Android's "back" closes it too.
+function openSheet(title, ...content) {
+  sheet.replaceChildren(element('div', {className: 'menu'},
+    element('div', {className: 'top'}, element('h2', {textContent: title}), iconButton('x', 'Zamknij', () => closeSheet())), ...content));
+  if (sheet.hidden) {
+    sheet.hidden = false;
+    history.pushState({sheet: true}, '');
+  }
+}
+
+// Closes the sheet, then does `then` once its history entry is gone.
+function closeSheet(then) {
+  if (sheet.hidden) {
+    then?.();
+    return;
+  }
+  afterSheet = then || null;
+  history.back();
+}
+
+// Choosing one of several: tiles, the present one on the soft accent with a tick.
+function choose(title, choices, current, onchoose) {
+  openSheet(title, ...choices.map(([value, label]) => element('button', {className: value === current ? 'choice on' : 'choice',
+    onclick: () => closeSheet(() => onchoose(value))}, element('span', {textContent: label}), ...(value === current ? [icon('check')] : []))));
+}
+
+// A question before something is deleted: a sheet with one main button.
+function confirmSheet(question, text, label, action) {
+  openSheet(question, element('p', {textContent: text}),
+    element('button', {className: 'button', onclick: () => closeSheet(action)}, icon('check'), label));
+}
+
+function postMenu(card) {
   const post = card.post;
   const close = () => { if (!sheet.hidden) history.back(); };
   const item = (symbol, label, action, trip) => {
-    const button = element('button', {}, icon(symbol), label);
+    const button = element('button', {className: 'choice'}, icon(symbol), element('span', {textContent: label}));
     if (trip) button.dataset.trip = '1';
     button.onclick = () => {
       close();
@@ -1398,7 +1517,7 @@ function openSheet(card) {
   const items = [];
   if (button('star')) {
     const on = button('star').classList.contains('on');
-    items.push(item(on ? 'star-filled' : 'star', on ? 'Usuń z ulubionych' : 'Dodaj do ulubionych',
+    items.push(item('star', on ? 'Usuń z ulubionych' : 'Dodaj do ulubionych',
       () => say(button('star').onclick() ? '★ Dodano do ulubionych' : 'Usunięto z ulubionych')));
   }
   if (button('share')) items.push(item('share', post.text ? 'Udostępnij tekst' : 'Udostępnij obrazek lub film', () => button('share').onclick(), true));
@@ -1409,7 +1528,7 @@ function openSheet(card) {
       window.App?.copy(post.link);
       say('Skopiowano link');
     }));
-    const browser = element('a', {href: post.link}, icon('external-link'), 'Otwórz w przeglądarce');
+    const browser = element('a', {className: 'choice', href: post.link}, icon('external-link'), element('span', {textContent: 'Otwórz w przeglądarce'}));
     browser.addEventListener('click', () => setTimeout(close, 0));
     items.push(browser);
   }
@@ -1420,10 +1539,7 @@ function openSheet(card) {
     }));
   }
   if (cardButton(card, 'hide')) items.push(item('eye-off', 'Ukryj wpis na zawsze', () => removePost(card)));
-  sheet.replaceChildren(element('div', {className: 'menu'},
-    element('h3', {textContent: (post.site ? post.site + ': ' : '') + (post.title || 'Wpis')}), ...items));
-  sheet.hidden = false;
-  history.pushState({sheet: true}, '');
+  openSheet((post.site ? post.site + ': ' : '') + (post.title || 'Wpis'), ...items);
 }
 {
   let timer = 0;
@@ -1434,11 +1550,11 @@ function openSheet(card) {
     fired = false;
     start = null;
     const card = event.target.closest('article');
-    if (!card?.post || event.touches.length !== 1 || event.target.closest('button, input, a.wide')) return;
+    if (!card?.post || event.touches.length !== 1 || event.target.closest('button, input, a.button')) return;
     start = {x: event.touches[0].clientX, y: event.touches[0].clientY};
     timer = setTimeout(() => {
       fired = true;
-      openSheet(card);
+      postMenu(card);
     }, 550);
   }, {passive: true});
   document.addEventListener('touchmove', (event) => {
