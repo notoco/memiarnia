@@ -818,8 +818,10 @@ function show(post, track = true) {
   const head = element('header', {});
   const heading = element('h2', {});
   if (post.title) heading.append(element('a', {textContent: post.title, href: post.link || '#'}));
-  head.append(heading, ...(post.text ? [] : [saveButton(post)]), shareButton(post), star(post));
+  head.append(heading);
   if (post.site) heading.prepend(element('small', {className: 'site', textContent: post.site}));
+  // The title has the whole width; the buttons are under the post (DESIGN.md: icons that take the name's room go below it).
+  const actions = element('footer', {className: 'actions'}, ...(post.text ? [] : [saveButton(post)]), shareButton(post), star(post));
   const card = element('article', {}, head);
   card.post = post;
   card.dataset.id = postId(post);
@@ -850,6 +852,7 @@ function show(post, track = true) {
     const count = typeof post.gallery === 'number' ? ' (' + post.gallery + ')' : '';
     card.append(element('button', {className: 'button quiet', textContent: 'Pokaż całą galerię' + count, onclick: () => openGallery(post)}));
   }
+  card.append(actions);
   return card;
 }
 
@@ -1513,7 +1516,7 @@ function postMenu(card) {
     };
     return button;
   };
-  const button = (kind) => card.querySelector(':scope > header .' + kind);
+  const button = (kind) => card.querySelector(':scope > .actions .' + kind);
   const items = [];
   if (button('star')) {
     const on = button('star').classList.contains('on');
@@ -1578,7 +1581,7 @@ function openDrawer() {
 
 // The card's own button for what a swipe does (favorite, share, save), if the card has one.
 const cardButton = (card, kind) => kind === 'hide' ? card.dataset.id && !card.closest('.extra') && card
-  : ['favorite', 'share', 'save'].includes(kind) && card.querySelector(':scope > header .' + (kind === 'favorite' ? 'star' : kind));
+  : ['favorite', 'share', 'save'].includes(kind) && card.querySelector(':scope > .actions .' + (kind === 'favorite' ? 'star' : kind));
 
 // Takes the post out of the list for good (it is skipped when the list is loaded again).
 function removePost(card) {

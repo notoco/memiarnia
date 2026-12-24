@@ -1,5 +1,9 @@
 # Zmiany
 
+## 1.18 (2026-12-24)
+- tytuł wpisu ma całą szerokość i nie jest ucinany; zapisz, udostępnij i ulubione są pod wpisem;
+- wpisy na liście bardziej się wyróżniają: obwódka i większy odstęp między nimi.
+
 ## 1.17 (2026-12-24)
 - nowy wygląd, wspólny z innymi aplikacjami autora (DESIGN.md): prawdziwa czerń w ciemnym motywie, wpisy jako osobne
   kafelki, górny pasek w kolorze tła, menu i wybory w arkuszu od dołu, powiadomienia w kolorach odwróconych;

@@ -1,0 +1,2 @@
+- post titles use the whole width; save, share and favourite are under the post
+- posts stand out more: a frame and a wider gap

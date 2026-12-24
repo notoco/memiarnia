@@ -132,11 +132,14 @@ body.in-settings #top { display: none; }
 
 /* Posts: each one a tile */
 main { overflow-x: clip; padding-bottom: 1rem; }
-article { position: relative; margin: 0 1rem 8px; border-radius: 20px; background: var(--card); overflow: hidden;
+/* Memiarnia's exception: a post is framed in the line colour and stands 16 dp from the next one, so the tiles
+   stand out from the page between big pictures (DESIGN.md in this repository, chapter 4). */
+article { position: relative; margin: 0 1rem 16px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); overflow: hidden;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform .2s ease; }
 article > header, #viewer > header { display: flex; align-items: center; }
-article > header { min-height: 48px; padding-right: .25rem; }
-article h2 { flex: 1; min-width: 0; margin: 0; padding: .65rem .25rem .65rem 1rem; font-size: 1rem; font-weight: 400; line-height: 1.5; }
+article > header { min-height: 48px; }
+article h2 { flex: 1; min-width: 0; margin: 0; padding: .75rem 1rem; font-size: 1rem; font-weight: 400; line-height: 1.5; }
+article > .actions { display: flex; justify-content: flex-end; padding: 0 .25rem; }
 article h2 a { color: inherit; text-decoration: none; }
 article.seen h2 a { color: var(--soft); }
 body.no-seen article.seen h2 a { color: inherit; }
@@ -144,10 +147,10 @@ h2 small.site { display: block; color: var(--soft); font-size: .875rem; font-wei
 article img, article video { display: block; width: 100%; max-width: 100%; height: auto; background: #000; }
 article p { padding: 0 1rem .9rem; white-space: pre-line; }
 article > p:first-child { padding-top: .9rem; }
-p.story { padding: 0 1rem 1rem; font-size: calc(1rem * var(--story-scale)); line-height: 1.5; }
+p.story { padding: 0 1rem .5rem; font-size: calc(1rem * var(--story-scale)); line-height: 1.5; }
 article h2, article p, .button { overflow-wrap: anywhere; }
 /* Compact cards: no gaps and no rounded corners, the only exception to the shared shapes */
-body.compact article { margin: 0; border-radius: 0; }
+body.compact article { margin: 0; border-width: 0 0 1px; border-radius: 0; }
 
 /* Buttons: the main one filled with the accent, the secondary one on the soft accent; both pills */
 .button { display: flex; align-items: center; justify-content: center; gap: .4rem; min-height: 48px; padding: .5rem 1rem;
@@ -155,7 +158,7 @@ body.compact article { margin: 0; border-radius: 0; }
 .button.quiet { background: var(--accent-soft); color: var(--accent); }
 .button:disabled { opacity: .45; }
 .button .ti { width: 1.25rem; height: 1.25rem; }
-article .button { margin: .25rem 1rem 1rem; }
+article .button { margin: .5rem 1rem 0; }
 .status { padding: 1.5rem 1rem; text-align: center; color: var(--soft); }
 .status .button { display: inline-flex; margin-top: .9rem; }
 .spinner { width: 32px; height: 32px; margin: 0 auto; border: 3px solid var(--accent-soft); border-top-color: var(--accent);

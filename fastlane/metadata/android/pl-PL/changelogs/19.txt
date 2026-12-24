@@ -1,0 +1,2 @@
+- tytuł wpisu ma całą szerokość; zapisz, udostępnij i ulubione są pod wpisem
+- wpisy na liście bardziej się wyróżniają: obwódka i większy odstęp

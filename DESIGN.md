@@ -97,6 +97,9 @@ W CSS wielkości tekstu podawaj w `rem`, nigdy w `px`; w Compose w `sp`.
 - Wnętrze kafelka: 16 dp z boków, 10–13 dp z góry i dołu. Wszystko, co się naciska, ma co najmniej 48 dp wysokości
   (chipy 38 dp, z odstępem).
 - Bez cieni i ramek na kafelkach. Cień mają tylko elementy pływające: dolny pasek i powiadomienie.
+- Wyjątki Memiarni (tylko w jej kopii pliku): wpis na liście ma obwódkę 1 dp w kolorze linii i 16 dp odstępu od następnego,
+  bo między dużymi obrazkami same kafelki ginęły; ikony wpisu leżą pod nim, tytuł ma całą szerokość.
+  Kompaktowe karty: bez odstępów i zaokrągleń, tylko linia pod wpisem.
 
 ## 5. Elementy
 
