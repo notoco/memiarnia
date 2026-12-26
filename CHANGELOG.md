@@ -1,5 +1,9 @@
 # Zmiany
 
+## 1.19 (w przygotowaniu)
+- serwisy układa się przeciąganiem za trzy kreski i ukrywa krzyżykiem, prosto w panelu bocznym (przytrzymaj serwis)
+  i tak samo w Ustawieniach → Serwisy i kolejność; ukryte wracają plusem.
+
 ## 1.18 (2026-12-24)
 - tytuł wpisu ma całą szerokość i nie jest ucinany; zapisz, udostępnij i ulubione są pod wpisem;
 - wpisy na liście bardziej się wyróżniają: obwódka i większy odstęp między nimi.

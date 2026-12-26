@@ -920,6 +920,7 @@ window.onpopstate = () => {
   }
   if (!drawer.hidden) {
     drawer.hidden = true;
+    if (editingSites) doneEditing();
     return;
   }
   if (bigPlayer) {
@@ -1111,32 +1112,13 @@ function settingsBox() {
     more?.();
   };
 
-  // The sites in the panel and their order, in a sheet: a box to tick, the name, arrows up and down.
-  const sitesSheet = () => {
-    const list = element('div', {});
-    const draw = () => list.replaceChildren(...order.map((name, index) => {
-      const visible = element('input', {type: 'checkbox', checked: !hidden.has(name)});
-      visible.onchange = () => {
-        if (visible.checked) hidden.delete(name);
-        else hidden.add(name);
-        changed();
-      };
-      const move = (step) => {
-        [order[index], order[index + step]] = [order[index + step], order[index]];
-        changed();
-      };
-      return element('div', {className: 'order'}, element('label', {}, visible, element('span', {className: 'words', textContent: name})),
-        iconButton('arrow-up', 'W górę', () => move(-1), index === 0),
-        iconButton('arrow-down', 'W dół', () => move(1), index === order.length - 1));
-    }));
-    const changed = () => {
+  // The sites in the panel and their order, in a sheet: the same editor as in the side panel.
+  const sitesSheet = () => openSheet('Serwisy i kolejność',
+    hint('Przeciągnij serwis za trzy kreski, żeby zmienić kolejność; krzyżyk go ukrywa, plus przywraca.'),
+    siteEditor(() => {
       redraw();
       drawTabs();
-      draw();
-    };
-    draw();
-    openSheet('Serwisy i kolejność', hint('Zaznaczone serwisy są w panelu; strzałki zmieniają ich kolejność.'), list);
-  };
+    }));
   const mixSheet = () => openSheet('Mix',
     hint('Lista Mix zbiera najnowsze wpisy z zaznaczonych serwisów, na przemian. Wczytuje stronę z każdego naraz, więc im więcej serwisów, tym dłużej.'),
     ...order.filter((name) => !SOURCES[name]?.mix).map((name) => check(name, options.mixSites.includes(name), (value) => {
@@ -1342,6 +1324,134 @@ function alertLine(text) {
   say(text, 4000);
 }
 
+// Drags `row` by `grip` within its list; the other rows make room as the finger passes their middle.
+// The touches stop here, so neither the swipes of the app nor the panel's own swipe see them.
+function dragBy(grip, row, done) {
+  let drag = null;
+  const place = (y) => {
+    const naturalTop = row.getBoundingClientRect().top - drag.shift;
+    drag.shift = y - drag.grab - naturalTop;
+    row.style.transform = 'translateY(' + drag.shift + 'px)';
+  };
+  const end = (event) => {
+    if (!drag) return;
+    event.stopPropagation();
+    row.classList.remove('dragging');
+    row.style.transform = '';
+    drag = null;
+    done();
+  };
+  grip.addEventListener('touchstart', (event) => {
+    event.stopPropagation();
+    const y = event.touches[0].clientY;
+    drag = {grab: y - row.getBoundingClientRect().top, shift: 0, scroller: row.closest('#sites, #sheet .menu')};
+    row.classList.add('dragging');
+  }, {passive: true});
+  grip.addEventListener('touchmove', (event) => {
+    if (!drag) return;
+    event.stopPropagation();
+    event.preventDefault();
+    const y = event.touches[0].clientY;
+    // Near the top or the bottom of a list longer than the screen, the list scrolls along.
+    const area = drag.scroller?.getBoundingClientRect();
+    if (area && y < area.top + 56) drag.scroller.scrollTop -= 10;
+    else if (area && y > area.bottom - 56) drag.scroller.scrollTop += 10;
+    const middle = (node) => node.getBoundingClientRect().top + node.offsetHeight / 2;
+    let next = row.nextElementSibling;
+    while (next?.dataset.name && y > middle(next)) {
+      next.after(row);
+      next = row.nextElementSibling;
+    }
+    let previous = row.previousElementSibling;
+    while (previous?.dataset.name && y < middle(previous)) {
+      previous.before(row);
+      previous = row.previousElementSibling;
+    }
+    place(y);
+  }, {passive: false});
+  grip.addEventListener('touchend', end);
+  grip.addEventListener('touchcancel', end);
+}
+
+// The sites to show and their order: a row is dragged by its three lines and hidden with its cross; hidden sites
+// wait under "Ukryte" with a plus. In the side panel (after holding a finger on a site) and in the settings.
+function siteEditor(changed) {
+  const box = element('div', {className: 'editor'});
+  const save = () => {
+    store('order', order);
+    store('hidden', [...hidden]);
+    changed?.();
+  };
+  const draw = () => {
+    const shown = order.filter((name) => !hidden.has(name));
+    const rows = shown.map((name) => {
+      const grip = element('span', {className: 'grip', title: 'Przeciągnij', ariaLabel: 'Przeciągnij, żeby zmienić kolejność'}, icon('menu'));
+      const row = element('div', {className: 'order'}, grip, element('span', {className: 'words', textContent: name}),
+        iconButton('x', 'Ukryj ' + name, () => {
+          hidden.add(name);
+          save();
+          draw();
+        }, shown.length === 1));
+      row.dataset.name = name;
+      dragBy(grip, row, () => {
+        const names = [...box.querySelectorAll('.order[data-name]')].map((node) => node.dataset.name);
+        order = [...names, ...order.filter((site) => !names.includes(site))];
+        save();
+      });
+      return row;
+    });
+    const off = order.filter((name) => hidden.has(name)).map((name) => element('div', {className: 'order off'},
+      element('span', {className: 'words', textContent: name}),
+      iconButton('plus', 'Pokaż ' + name, () => {
+        hidden.delete(name);
+        save();
+        draw();
+      })));
+    box.replaceChildren(...rows, ...(off.length ? [element('p', {className: 'hint', textContent: 'Ukryte'}), ...off] : []));
+  };
+  draw();
+  return box;
+}
+
+// Holding a finger on a site in the side panel turns it into the editor; "Gotowe" or closing the panel ends it.
+let editingSites = false;
+function editSites() {
+  editingSites = true;
+  sites.replaceChildren(element('div', {className: 'edit-head'}, element('h2', {textContent: 'Ułóż serwisy'}),
+    element('button', {className: 'button quiet', textContent: 'Gotowe', onclick: doneEditing})), siteEditor());
+}
+function doneEditing() {
+  editingSites = false;
+  drawTabs();
+}
+{
+  let timer = 0;
+  let start = null;
+  let held = false;
+  sites.addEventListener('touchstart', (event) => {
+    held = false;
+    if (editingSites || !event.target.closest('#sites > button')) return;
+    start = {x: event.touches[0].clientX, y: event.touches[0].clientY};
+    timer = setTimeout(() => {
+      held = true;
+      navigator.vibrate?.(20);
+      editSites();
+    }, 550);
+  }, {passive: true});
+  sites.addEventListener('touchmove', (event) => {
+    if (start && Math.hypot(event.touches[0].clientX - start.x, event.touches[0].clientY - start.y) > 10) clearTimeout(timer);
+  }, {passive: true});
+  sites.addEventListener('touchend', () => clearTimeout(timer));
+  sites.addEventListener('touchcancel', () => clearTimeout(timer));
+  // The finger lifted after holding does not open the site.
+  sites.addEventListener('click', (event) => {
+    if (!held) return;
+    held = false;
+    event.stopPropagation();
+    event.preventDefault();
+  }, true);
+}
+
 function drawTabs() {
   // The side panel closes through history, so "back" closes it as well.
   const tab = (name) => element('button', {textContent: name, title: broken.has(name) ? 'Ostatnio nie udało się wczytać' : '',
@@ -1360,7 +1470,10 @@ function drawTabs() {
     open(name);
   }});
   // Settings are in the top bar now, not at the bottom of the panel.
-  sites.replaceChildren(...order.filter((name) => !hidden.has(name)).map(tab));
+  if (!editingSites) {
+    sites.replaceChildren(...order.filter((name) => !hidden.has(name)).map(tab),
+      element('p', {className: 'hint', textContent: 'Przytrzymaj serwis, żeby zmienić kolejność albo go ukryć.'}));
+  }
   siteName.textContent = LABELS[current?.name] || current?.name || '';
   // Opening the list that is already open reloads it from the first page, at the top.
   // The gear of the settings is always the last on the right, in each of the apps (DESIGN.md).

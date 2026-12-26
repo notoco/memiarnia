@@ -1,6 +1,7 @@
 # Wspólny wygląd i ustawienia aplikacji (BrickID, Przepiśnik, Memiarnia)
 
-Wersja 2.1 (2026-12-24). Ten sam plik leży w repo każdej aplikacji jako `DESIGN.md` i zastępuje wersję 1.
+Wersja 2.2 (2026-12-26). Ten sam plik leży w repo każdej aplikacji jako `DESIGN.md` i zastępuje wersje wcześniejsze.
+Zmiana od 2.1: listy do układania przeciąga się za trzy kreski i ukrywa krzyżykiem (rozdział 6), zamiast pól wyboru i strzałek.
 
 Aplikacje mają wyglądać, jakby wyszły z jednej fabryki: te same kolory, kształty, ikony, wielkości tekstu
 i **ten sam ekran ustawień**. Kod może być różny (BrickID to Kotlin/Compose, Przepiśnik i Memiarnia to WebView),
@@ -151,7 +152,7 @@ Chipy z samą ikoną lub literą mają nazwę dla czytnika ekranu.
 | włącz / wyłącz | osobny kafelek: pole wyboru po lewej, napis po prawej; naciska się cały kafelek |
 | 2–4 krótkie możliwości | rząd chipów |
 | więcej możliwości albo długie nazwy | kafelek: nazwa, pod nią obecna wartość, po prawej `chevron-right`; otwiera arkusz |
-| lista do włączania lub układania (serwisy, źródła) | jeden kafelek, np. „Serwisy – 14 z 16”, otwiera listę: pole wyboru, nazwa, strzałki w górę i w dół |
+| lista do włączania lub układania (serwisy, źródła) | jeden kafelek, np. „Serwisy – 14 z 16”, otwiera listę w arkuszu: po lewej trzy kreski (Tabler `menu-2`) do przeciągnięcia na właściwe miejsce, nazwa, po prawej krzyżyk (`x`), który ukrywa; ukryte czekają niżej pod „Ukryte” z plusem (`plus`). Gdzie ta lista jest też poza ustawieniami (np. panel boczny), przytrzymanie pozycji otwiera tam ten sam edytor z przyciskiem „Gotowe” |
 | tekst | pole tekstowe pod zdaniem wyjaśnienia |
 | działanie | chip z ikoną i nazwą; kasowanie najpierw pyta w arkuszu |
 

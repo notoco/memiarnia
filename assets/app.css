@@ -94,6 +94,7 @@ p { margin: 0; }
 .ti-external-link { -webkit-mask-image: url(icons/external-link.svg); mask-image: url(icons/external-link.svg); }
 .ti-eye-off { -webkit-mask-image: url(icons/eye-off.svg); mask-image: url(icons/eye-off.svg); }
 .ti-alert-circle { -webkit-mask-image: url(icons/alert-circle.svg); mask-image: url(icons/alert-circle.svg); }
+.ti-plus { -webkit-mask-image: url(icons/plus.svg); mask-image: url(icons/plus.svg); }
 .ti-device-mobile { -webkit-mask-image: url(icons/device-mobile.svg); mask-image: url(icons/device-mobile.svg); }
 .ti-sun { -webkit-mask-image: url(icons/sun.svg); mask-image: url(icons/sun.svg); }
 .ti-moon { -webkit-mask-image: url(icons/moon.svg); mask-image: url(icons/moon.svg); }
@@ -203,9 +204,9 @@ body.big { overflow: hidden; }
 #sites { position: absolute; top: 0; bottom: 0; left: 0; width: min(80vw, 20rem); overflow-y: auto; padding: 1rem .75rem 1.5rem;
   background: var(--ground); border-radius: 0 28px 28px 0; box-shadow: .4rem 0 1.5rem var(--shadow);
   display: flex; flex-direction: column; gap: 4px; animation: slide-in .2s ease-out; }
-#sites button { display: flex; align-items: center; gap: .5rem; min-height: 48px; padding: .5rem 1rem; border-radius: 24px; flex: none; }
-#sites button.on { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
-#sites button.down::after { content: ''; width: 1.25rem; height: 1.25rem; margin-left: auto; background: var(--danger);
+#sites > button { display: flex; align-items: center; gap: .5rem; min-height: 48px; padding: .5rem 1rem; border-radius: 24px; flex: none; }
+#sites > button.on { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+#sites > button.down::after { content: ''; width: 1.25rem; height: 1.25rem; margin-left: auto; background: var(--danger);
   -webkit-mask: url(icons/alert-circle.svg) center / contain no-repeat; mask: url(icons/alert-circle.svg) center / contain no-repeat; }
 @keyframes slide-in { from { transform: translateX(-100%); } }
 
@@ -273,9 +274,18 @@ input[type=checkbox]:checked::after { content: ''; width: 6px; height: 11px; mar
 .line { margin: .25rem 0 .5rem; }
 .line:empty { display: none; }
 a.chip { color: inherit; text-decoration: none; }
-/* The list of sites to turn on and to put in order */
-.order { display: flex; align-items: center; min-height: 48px; margin-bottom: 8px; padding-left: 1rem; border-radius: 20px; background: var(--card); }
-.order label { flex: 1; min-width: 0; display: flex; align-items: center; gap: .75rem; min-height: 48px; }
+/* The sites to show and their order: three lines to drag by, a cross to hide (DESIGN.md, chapter 6) */
+.order { position: relative; display: flex; align-items: center; min-height: 48px; margin-bottom: 8px; padding-right: .25rem;
+  border-radius: 20px; background: var(--card); }
+.order .words { flex: 1; min-width: 0; }
+.order.off { padding-left: 1rem; color: var(--soft); }
+.order.dragging { z-index: 2; background: var(--accent-soft); color: var(--accent); box-shadow: 0 .3rem 1rem var(--shadow); }
+.grip { flex: none; width: 48px; height: 48px; display: grid; place-items: center; color: var(--soft); touch-action: none; }
+.dragging .grip { color: inherit; }
+.editor .hint { margin: 1rem 0 .5rem; }
+.edit-head { display: flex; align-items: center; gap: .5rem; padding: 0 0 .75rem .25rem; }
+.edit-head h2 { flex: 1; margin: 0; font-size: 1.25rem; font-weight: 600; line-height: 1.25; }
+#sites > .hint { margin: .75rem 1rem 0; color: var(--soft); font-size: .875rem; }
 
 @media (prefers-reduced-motion: no-preference) {
   #sheet .menu { animation: rise .25s cubic-bezier(.2, .8, .2, 1); }
