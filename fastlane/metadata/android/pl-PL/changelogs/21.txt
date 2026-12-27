@@ -1,0 +1,3 @@
+- aktualizacje z wnętrza aplikacji: raz na dobę pyta GitHuba o nową wersję, jedno stuknięcie ją pobiera i instaluje
+- „Co nowego i aktualizacja” w ustawieniach pokazuje zmiany w kolejnych wersjach
+- nowy wygląd „Komiks nocą”: komiks w ciemniejszych, grafitowych kolorach

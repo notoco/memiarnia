@@ -1,0 +1,3 @@
+- updates from within the app: GitHub is asked once a day, one tap downloads and installs the new version
+- "What's new and update" in the settings shows the changes in each version
+- a new "comic book at night" look: the comic look in darker, graphite colours

@@ -1,6 +1,6 @@
 # Zmiany
 
-## 1.20 (w przygotowaniu)
+## 1.20 (2026-12-27)
 - aktualizacje z wnętrza aplikacji, jak w Tuneporcie: raz na dobę pyta GitHuba o nową wersję, jedno stuknięcie
   ją pobiera i instaluje; w Ustawieniach → O aplikacji „Co nowego i aktualizacja” pokazuje zmiany w kolejnych wersjach.
 - nowy wygląd „Komiks nocą”: komiks w ciemniejszych, grafitowych kolorach (Ustawienia → Wygląd).
