@@ -1,0 +1,3 @@
+- switching to another app and back keeps your place in the list
+- in a gallery, save and share are in a bar under the picture
+- comic look: slanted panel edges no longer cut gallery pictures

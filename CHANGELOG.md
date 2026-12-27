@@ -1,5 +1,9 @@
 # Zmiany
 
+## 1.26 (2026-12-27)
+- w galerii zapisz i udostępnij są w pasku pod obrazkiem, jak na liście;
+- w wyglądzie komiksowym skośne krawędzie kadrów nie ucinają już obrazków ani podpisów w galerii.
+
 ## 1.25 (2026-12-27)
 - po przełączeniu na inną aplikację i powrocie lista zostaje tam, gdzie była; od góry zaczyna się dopiero po ponownym uruchomieniu.
 

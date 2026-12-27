@@ -1,0 +1,3 @@
+- po przełączeniu na inną aplikację lista zostaje w tym samym miejscu
+- w galerii zapisz i udostępnij są w pasku pod obrazkiem
+- komiks: skośne krawędzie kadrów nie ucinają już obrazków w galerii

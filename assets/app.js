@@ -938,8 +938,10 @@ async function openGallery(post) {
         item.querySelectorAll('img, video').forEach((media) => recycleViewer.observe(media));
         if (caption) item.append(element('p', {textContent: caption}));
         if (source || image) {
+          // The number on top when there is no caption; save and share in a bar under it, as in the list.
           const media = source ? {video: resolve(source, address)} : {image: resolve(image, address)};
-          item.prepend(element('header', {}, element('h2', {textContent: caption ? '' : String(found + 1)}), saveButton(media), shareButton(media)));
+          if (!caption) item.prepend(element('header', {}, element('h2', {textContent: String(found + 1)})));
+          item.append(element('footer', {className: 'actions'}, saveButton(media), shareButton(media)));
         }
         box.insertBefore(item, status);
         found += 1;
