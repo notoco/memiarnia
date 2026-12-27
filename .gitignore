@@ -2,3 +2,5 @@ build/
 debug.keystore
 *.jks
 *.pass
+# Shared design notes of the author's apps: kept on disk, not published
+DESIGN.md

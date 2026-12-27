@@ -1,0 +1,3 @@
+- reorder and hide sites by dragging, in the side panel (hold a site) and in settings
+- Mix: the best-rated posts of the last day from the chosen sites
+- for fun, a "comic book" look: slanted panels, speech bubbles and a BANG on favourites

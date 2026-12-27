@@ -95,6 +95,7 @@ p { margin: 0; }
 .ti-eye-off { -webkit-mask-image: url(icons/eye-off.svg); mask-image: url(icons/eye-off.svg); }
 .ti-alert-circle { -webkit-mask-image: url(icons/alert-circle.svg); mask-image: url(icons/alert-circle.svg); }
 .ti-plus { -webkit-mask-image: url(icons/plus.svg); mask-image: url(icons/plus.svg); }
+.ti-message-circle { -webkit-mask-image: url(icons/message-circle.svg); mask-image: url(icons/message-circle.svg); }
 .ti-device-mobile { -webkit-mask-image: url(icons/device-mobile.svg); mask-image: url(icons/device-mobile.svg); }
 .ti-sun { -webkit-mask-image: url(icons/sun.svg); mask-image: url(icons/sun.svg); }
 .ti-moon { -webkit-mask-image: url(icons/moon.svg); mask-image: url(icons/moon.svg); }
@@ -134,7 +135,7 @@ body.in-settings #top { display: none; }
 /* Posts: each one a tile */
 main { overflow-x: clip; padding-bottom: 1rem; }
 /* Memiarnia's exception: a post is framed in the line colour and stands 16 dp from the next one, so the tiles
-   stand out from the page between big pictures (DESIGN.md in this repository, chapter 4). */
+   stand out from the page between big pictures (DESIGN.md, chapter 8). */
 article { position: relative; margin: 0 1rem 16px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); overflow: hidden;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; transition: transform .2s ease; }
 article > header, #viewer > header { display: flex; align-items: center; }
@@ -250,6 +251,8 @@ article.swiping.ready { box-shadow: 0 0 0 2px var(--accent); }
 .choice .ti { color: var(--accent); }
 .choice > span:not(.ti) { flex: 1; min-width: 0; }
 .choice.on { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+.choice small { display: block; color: var(--soft); font-size: .875rem; font-weight: 400; }
+.settings .choice { margin-top: 8px; margin-bottom: 0; }
 
 /* Settings: one scrolled screen; a section is a heading and its tiles straight on the page */
 .settings { padding: 0 1rem 2rem; }
@@ -296,3 +299,72 @@ a.chip { color: inherit; text-decoration: none; }
   #sites, #top { animation: none; transition: none; }
 }
 @keyframes rise { from { transform: translateY(3rem); opacity: 0; } }
+
+/* "Jak w komiksie": a light look of Memiarnia's own, chosen under the themes in place of them, as Tuneport's own looks
+   (DESIGN.md, chapters 6 and 8), after a page of a comic book: white gutters, panels with slanted edges in thin ink, halftone dots,
+   round speech bubbles with a tail, a caption box with the site, and a BANG-like burst when a post goes to favorites. */
+:root[data-comic] { --comic-page: #ffffff; --comic-panel: #ececec; --comic-dots: #c2c2c2; --comic-ink: #111111;
+  --comic-yellow: #ffe14d; --comic-red: #e3261c; --slant: 18px; --rule: 3px;
+  --card: #ededed; --tip: #e4e4e4; --line: #d6d6d6; } /* on white paper the tiles of the settings stay grey */
+:root[data-comic] body, :root[data-comic] #top, :root[data-comic] .head, :root[data-comic] #viewer,
+:root[data-comic] #viewer > header { background: var(--comic-page); }
+/* The name of the site as the title of a comic: heavy slanted letters, yellow in black */
+:root[data-comic] #name { font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: .02em; color: var(--comic-yellow);
+  -webkit-text-stroke: 2px #111; paint-order: stroke fill; text-shadow: 3px 3px 0 #111; }
+:root[data-comic] #sub .chip { border: 2px solid var(--comic-ink); border-radius: 0; background: var(--comic-page); color: var(--comic-ink);
+  font-weight: 700; text-transform: uppercase; font-size: .8rem; }
+:root[data-comic] #sub .chip.on { background: var(--comic-yellow); color: #111; }
+
+:root[data-comic] .search input { border: 2.5px solid var(--comic-ink); border-radius: 0; background: var(--comic-panel); color: var(--comic-ink); }
+:root[data-comic] .search .ti { color: var(--comic-ink); }
+/* A panel: slanted top and bottom, the next panel's edge parallel across a white gutter */
+:root[data-comic] article, :root[data-comic] body.compact article { margin: 0 .75rem 10px; border: 0; border-radius: 0; box-shadow: none;
+  background: var(--comic-panel) radial-gradient(var(--comic-dots) 1.3px, transparent 1.7px) 0 0 / 8px 8px;
+  clip-path: polygon(0 0, 100% var(--slant), 100% calc(100% - var(--slant)), 0 100%); }
+:root[data-comic] article:nth-of-type(even) { clip-path: polygon(0 var(--slant), 100% 0, 100% 100%, 0 calc(100% - var(--slant))); }
+/* Its frame: a ring of ink over the panel's edge */
+:root[data-comic] article::after { content: ''; position: absolute; inset: 0; z-index: 3; background: var(--comic-ink); pointer-events: none;
+  clip-path: polygon(evenodd, 0 0, 100% var(--slant), 100% calc(100% - var(--slant)), 0 100%, 0 0,
+    var(--rule) var(--rule), var(--rule) calc(100% - var(--rule)), calc(100% - var(--rule)) calc(100% - var(--slant) - var(--rule) + 1px),
+    calc(100% - var(--rule)) calc(var(--slant) + var(--rule) - 1px), var(--rule) var(--rule)); }
+:root[data-comic] article:nth-of-type(even)::after {
+  clip-path: polygon(evenodd, 0 var(--slant), 100% 0, 100% 100%, 0 calc(100% - var(--slant)), 0 var(--slant),
+    var(--rule) calc(var(--slant) + var(--rule) - 1px), var(--rule) calc(100% - var(--slant) - var(--rule) + 1px),
+    calc(100% - var(--rule)) calc(100% - var(--rule)), calc(100% - var(--rule)) var(--rule), var(--rule) calc(var(--slant) + var(--rule) - 1px)); }
+:root[data-comic] article img, :root[data-comic] article video { background: #000; }
+
+/* The title in a speech bubble, white with black letters in both themes; its tail points into the picture */
+:root[data-comic] article > header { position: relative; padding: calc(var(--slant) + .5rem) 1rem 1.2rem; }
+:root[data-comic] article > header:has(small.site) { padding-top: calc(var(--slant) + 2.1rem); }
+:root[data-comic] article h2 { flex: 0 1 auto; padding: .55rem 1.1rem; border: 2.5px solid #111; border-radius: 2rem; background: #fff;
+  color: #111; font-weight: 700; line-height: 1.35; }
+:root[data-comic] article.seen h2 a { color: #6b6b6b; }
+:root[data-comic] article h2::before, :root[data-comic] article h2::after { content: ''; position: absolute; width: 0; height: 0;
+  border-style: solid; border-color: transparent; }
+:root[data-comic] article h2::before { left: 2.6rem; bottom: calc(1.2rem - 19px); border-width: 21px 3px 0 15px; border-top-color: #111; }
+:root[data-comic] article h2::after { left: calc(2.6rem + 3.5px); bottom: calc(1.2rem - 13px); border-width: 15px 1.5px 0 10px; border-top-color: #fff; }
+/* The site in a caption box in the panel's corner */
+:root[data-comic] h2 small.site { position: absolute; top: calc(var(--slant) - 1px); left: var(--rule); padding: .1rem .55rem;
+  border: 2.5px solid #111; border-width: 0 2.5px 2.5px 0; background: var(--comic-yellow); color: #111; font-size: .8rem; font-weight: 800;
+  letter-spacing: .05em; text-transform: uppercase; }
+:root[data-comic] article p.story { color: var(--comic-ink); }
+:root[data-comic] article > .actions { padding-bottom: calc(var(--slant) - 4px); color: var(--comic-ink); }
+:root[data-comic] article > .actions .icon { color: inherit; }
+:root[data-comic] article > .actions .icon.on { color: var(--comic-red); }
+:root[data-comic] article .button { border: 2.5px solid #111; border-radius: 0; background: var(--comic-yellow); color: #111;
+  font-weight: 800; text-transform: uppercase; }
+:root[data-comic] .status { font-weight: 800; text-transform: uppercase; letter-spacing: .03em; }
+
+/* BUM!: a jagged white burst in thick ink, red slanted letters outlined in black */
+.burst { position: absolute; left: 50%; top: 40%; z-index: 5; width: 10.5rem; height: 8.5rem; margin: -4.25rem 0 0 -5.25rem;
+  display: grid; place-items: center; background: #111; pointer-events: none; animation: bang .9s ease-out forwards;
+  clip-path: polygon(50% 0, 57% 22%, 72% 4%, 71% 27%, 93% 14%, 81% 37%, 100% 42%, 82% 54%, 97% 72%, 75% 68%, 78% 94%, 61% 76%,
+    50% 100%, 41% 77%, 22% 96%, 25% 70%, 2% 76%, 18% 56%, 0 41%, 20% 36%, 9% 13%, 30% 26%, 30% 3%, 43% 22%); }
+.burst span { position: absolute; inset: 6px; display: grid; place-items: center; background: #fff; color: var(--comic-red, #e3261c);
+  font-size: 1.7rem; font-weight: 900; font-style: italic; letter-spacing: .02em; -webkit-text-stroke: 1.5px #111; paint-order: stroke fill;
+  text-shadow: 2px 2px 0 #111;
+  clip-path: polygon(50% 0, 57% 22%, 72% 4%, 71% 27%, 93% 14%, 81% 37%, 100% 42%, 82% 54%, 97% 72%, 75% 68%, 78% 94%, 61% 76%,
+    50% 100%, 41% 77%, 22% 96%, 25% 70%, 2% 76%, 18% 56%, 0 41%, 20% 36%, 9% 13%, 30% 26%, 30% 3%, 43% 22%); }
+@keyframes bang { 0% { transform: scale(.2) rotate(-25deg); opacity: 0; } 25% { transform: scale(1.15) rotate(-8deg); opacity: 1; }
+  40% { transform: scale(1) rotate(-8deg); } 80% { opacity: 1; } 100% { transform: scale(1.05) rotate(-8deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .burst { animation: none; } }

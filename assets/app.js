@@ -9,6 +9,15 @@ const attr = (node, selector, name) => node.querySelector(selector)?.getAttribut
 const text = (node, selector) => node.querySelector(selector)?.textContent.trim() || '';
 const resolve = (value, address) => value ? new URL(value, address).href : '';
 const parsePage = (body) => new DOMParser().parseFromString(body, 'text/html');
+// The votes of a post as a number ("+69", "1,234", "−44"); 0 when the page shows none.
+const votes = (value) => Number(String(value || '').replace(/[−–]/g, '-').replace(/[^\d-]/g, '')) || 0;
+// "11 godzin temu", "35 minut temu", "2 dni temu" as a time.
+function agoTime(value) {
+  const found = /(\d+)\s*(min|godz|dni|dzie)/.exec(value || '');
+  if (!found) return 0;
+  const unit = {min: 60000, godz: 3600000, dni: 86400000, dzie: 86400000}[found[2]];
+  return Date.now() - Number(found[1]) * unit;
+}
 
 // Text of a story: line breaks only where the page has <br>, other whitespace squeezed.
 function storyText(node) {
@@ -62,7 +71,8 @@ function demotPost(node, absolute, imageSelector, linkSelector) {
   if (!poster && !video) return null;
   const root = node.closest('article') || node;
   const title = text(root, '.demot-header a') || text(root, 'h2') || (image?.getAttribute('alt') || '').split(' – ')[0].trim();
-  const post = {title, link: absolute(attr(node, linkSelector, 'href')).split('#')[0], image: absolute(poster), video: absolute(video)};
+  const post = {title, link: absolute(attr(node, linkSelector, 'href')).split('#')[0], image: absolute(poster), video: absolute(video),
+    score: votes(text(root, '.upvotes') || text(root, '.total_votes_up') || text(root, '.vote_result'))};
   const count = text(root, '.gallery_pics_count').match(/\d+/);
   if (count || node.querySelector('.gallery')) post.gallery = count ? Number(count[0]) : true;
   return post;
@@ -82,42 +92,54 @@ const jmPictures = (node, absolute) => {
   return {title: '', link: absolute(attr(node, 'a.gallery-picture-link', 'href')), image: absolute(image), video: absolute(video)};
 };
 
+// A site whose main list holds posts of the last hours, each with the time it was added: Mix keeps those of the last day.
+const fresh = (source) => ({...source, fresh: true});
+
 const SOURCES = {
-  // Mix: the main lists of the sites chosen in the settings, fetched together and dealt out in turns.
+  // Mix: the best posts of the last day from the sites chosen in the settings.
+  // Sites whose main list is of the last hours (fresh) give the posts added in the last 24 hours, a few pages deep;
+  // the other sites put on their main page what their users or editors chose, often posts added long ago, so their
+  // two newest main pages stand for the last day. Every post is ranked by its votes against the usual votes of its
+  // own site (600 on Jbzd and 90 on Demotywatory are both very good), and the list is dealt out from the best.
   'Mix': {
     mix: true,
     lists: [{label: 'Mix', url: () => ''}],
     async load(feed) {
-      feed.mix ||= {};
-      const names = mixSites().filter((name) => {
-        const state = feed.mix[name] ||= {page: 1, cursor: undefined, more: true, failures: 0};
-        return state.more && state.failures < 2; // a site that keeps failing is left out of this list
-      });
-      if (!names.length) return {posts: [], more: false};
-      const results = await Promise.allSettled(names.map(async (name) => {
-        const state = feed.mix[name];
-        try {
-          const result = await loadPage(name, SOURCES[name].lists[0].url(state.page, state.cursor));
-          state.page += 1;
-          state.cursor = result.cursor;
-          state.more = result.more && result.posts.length > 0;
-          return result.posts.map((post) => ({...post, site: name}));
-        } catch (error) {
-          state.failures += 1;
-          throw error;
-        }
-      }));
-      const groups = results.filter((result) => result.status === 'fulfilled').map((result) => result.value);
-      if (!groups.length) throw results[0].reason;
-      const posts = [];
-      for (let index = 0; groups.some((group) => index < group.length); index += 1) {
-        for (const group of groups) if (index < group.length) posts.push(group[index]);
+      if (!feed.mix) {
+        const day = Date.now() - 86400000;
+        const names = mixSites();
+        if (!names.length) return {posts: [], more: false};
+        const results = await Promise.allSettled(names.map(async (name) => {
+          const source = SOURCES[name];
+          const list = source.lists[source.mixList || 0];
+          const found = [];
+          let cursor;
+          for (let page = 1; page <= (source.fresh ? 5 : 2); page += 1) {
+            const result = await loadPage(name, list.url(page, cursor));
+            const recent = source.fresh ? result.posts.filter((post) => !post.time || post.time >= day) : result.posts;
+            found.push(...recent);
+            cursor = result.cursor;
+            if (!result.more || (source.fresh && recent.length < result.posts.length / 2)) break;
+          }
+          const seen = new Set();
+          const posts = found.filter((post) => !seen.has(postId(post)) && seen.add(postId(post)));
+          const scores = posts.map((post) => post.score || 0).filter((score) => score > 0).sort((x, y) => x - y);
+          const usual = scores[Math.floor(scores.length / 2)];
+          // Without votes the site's own order counts: the first ones are a little above the usual.
+          return posts.map((post, index) => ({...post, site: name,
+            rank: usual ? (post.score || 0) / usual : 1.2 - index / Math.max(posts.length, 1) * 0.4}));
+        }));
+        const groups = results.filter((result) => result.status === 'fulfilled').map((result) => result.value);
+        if (!groups.length) throw results[0].reason;
+        feed.mix = {queue: groups.flat().sort((x, y) => y.rank - x.rank)};
       }
-      return {posts, more: names.some((name) => feed.mix[name].more && feed.mix[name].failures < 2)};
+      const posts = feed.mix.queue.splice(0, 15);
+      return {posts, more: feed.mix.queue.length > 0};
     },
   },
 
   '9GAG': {
+    fresh: true, // its posts carry the time they were added, and the popular list is of the last hours
     lists: [nineGag('Popularne', 'hot'), nineGag('Nowe', 'fresh')],
     parse(body) {
       const data = JSON.parse(body).data;
@@ -126,6 +148,8 @@ const SOURCES = {
         link: post.url.replace(/^http:/, 'https:'),
         image: post.images.image700?.url,
         video: post.type === 'Animated' ? post.images.image460sv?.url : '',
+        score: post.upVoteCount || 0,
+        time: post.creationTs * 1000,
       }));
       return {posts, more: Boolean(data.nextCursor), cursor: data.nextCursor};
     },
@@ -149,12 +173,13 @@ const SOURCES = {
     };
   })(),
 
-  'Wiocha': htmlSource([
+  'Wiocha': fresh(htmlSource([
     paged('Główna', 'https://wiocha.pl/absurdy', 'https://wiocha.pl/absurdy/'),
     paged('Poczekalnia', 'https://wiocha.pl/poczekalnia', 'https://wiocha.pl/poczekalnia/'),
   ], 'article.feed-card', (node, absolute) => {
     const title = text(node, 'h3');
     const link = absolute(attr(node, 'h3 a', 'href')).split('?')[0];
+    const rating = {score: votes(text(node, '[data-vote-count]')), time: agoTime(node.textContent.match(/\d+\s*(minut|godzin|dni|dzie)\S*\s+temu/)?.[0])};
     const player = node.querySelector('[id^="video-player-multi-"]');
     if (player) {
       // The player is set up by an inline script, so the address is read from its arguments.
@@ -163,11 +188,11 @@ const SOURCES = {
       const source = setup?.match(/sources:\s*(\[.*?\])/s);
       if (!source) return null;
       const poster = setup.match(/poster:\s*'([^']+)'/);
-      return {title, link, video: JSON.parse(source[1])[0]?.src, image: poster?.[1]};
+      return {title, link, video: JSON.parse(source[1])[0]?.src, image: poster?.[1], ...rating};
     }
     const image = attr(node, 'picture img', 'src');
-    return image ? {title, link, image: absolute(image)} : null;
-  }),
+    return image ? {title, link, image: absolute(image), ...rating} : null;
+  })),
 
   'Mistrzowie': htmlSource([
     paged('Główna', 'https://mistrzowie.org/', 'https://mistrzowie.org/page/'),
@@ -184,20 +209,21 @@ const SOURCES = {
     return {title: text(node, 'h2'), link: absolute(attr(node, 'a', 'href')), image: absolute(image), video: absolute(video)};
   }),
 
-  'Jbzd': htmlSource([
+  'Jbzd': fresh(htmlSource([
     paged('Główna', 'https://jbzd.com.pl/', 'https://jbzd.com.pl/str/'),
     paged('Oczekujące', 'https://jbzd.com.pl/oczekujace', 'https://jbzd.com.pl/oczekujace/'),
   ], 'article.article', (node, absolute) => {
     const title = text(node, 'h2 a');
     const link = absolute(attr(node, 'h2 a', 'href'));
+    const rating = {score: votes(attr(node, 'vote', ':score')), time: Date.parse(attr(node, '[data-date]', 'data-date').replace(' ', 'T')) || 0};
     const player = node.querySelector('videoplyr');
     if (player) {
       const poster = JSON.parse(player.getAttribute(':options') || '{}').poster;
-      return {title, link, video: player.getAttribute('video_url'), image: poster};
+      return {title, link, video: player.getAttribute('video_url'), image: poster, ...rating};
     }
     const image = attr(node, 'img.article-image', 'src');
-    return image ? {title, link, image: absolute(image)} : null;
-  }),
+    return image ? {title, link, image: absolute(image), ...rating} : null;
+  })),
 
   'Kwejk': linkedSource([
     linked('Główna', 'https://kwejk.pl/'),
@@ -205,10 +231,11 @@ const SOURCES = {
   ], 'div.media-element', 'a[class*="next"][href*="/strona/"]', (node, absolute) => {
     const title = text(node, 'h2 a');
     const link = absolute(attr(node, 'h2 a', 'href'));
+    const score = votes(node.getAttribute('data-vote-up') || attr(node, '[data-vote-up]', 'data-vote-up') || text(node, '[dusk="vote-score"]'));
     const video = attr(node, 'player', 'source');
-    if (video) return {title, link, video, image: attr(node, 'player', 'poster')};
+    if (video) return {title, link, video, image: attr(node, 'player', 'poster'), score};
     const image = attr(node, 'img.full-image', 'src') || node.getAttribute('data-image');
-    return image ? {title, link, image: absolute(image)} : null;
+    return image ? {title, link, image: absolute(image), score} : null;
   }),
 
   'Jeja': linkedSource([
@@ -258,7 +285,7 @@ const SOURCES = {
     paged('Poczekalnia', 'https://anonimowe.pl/poczekalnia', 'https://anonimowe.pl/poczekalnia/'),
   ], 'article.story.on-list', (node, absolute) => {
     const story = storyText(node.querySelector(':scope > section'));
-    return story ? {title: text(node, 'h3 a'), link: absolute(attr(node, 'h3 a', 'href')), text: story} : null;
+    return story ? {title: text(node, 'h3 a'), link: absolute(attr(node, 'h3 a', 'href')), text: story, score: votes(text(node, '.points'))} : null;
   }),
 
   'Piekielni': htmlSource([
@@ -268,11 +295,12 @@ const SOURCES = {
     const body = node.querySelector('.pic_image.type_text');
     body?.querySelectorAll('p > span[style*="float"]').forEach((tag) => tag.remove()); // the story's tag
     const story = storyText(body);
-    return story ? {title: text(node, 'h1.picture a'), link: absolute(attr(node, 'h1.picture a', 'href')), text: story} : null;
+    return story ? {title: text(node, 'h1.picture a'), link: absolute(attr(node, 'h1.picture a', 'href')), text: story,
+      score: votes(text(node, '.value_plus'))} : null;
   }),
 
   // Imgflip: the "fun" stream. GIFs come as MP4 films; very tall picture series ("Show More") are skipped.
-  'Imgflip': linkedSource([
+  'Imgflip': Object.assign(linkedSource([
     linked('Popularne', 'https://imgflip.com/m/fun'),
     linked('Najlepsze dnia', 'https://imgflip.com/m/fun?sort=top-1d'),
     linked('Najnowsze', 'https://imgflip.com/m/fun?sort=latest'),
@@ -280,24 +308,29 @@ const SOURCES = {
     if (node.querySelector('.base-img-has-more')) return null;
     const title = text(node, '.base-unit-title a');
     const link = absolute(attr(node, '.base-unit-title a', 'href'));
+    const score = votes(text(node, '.base-view-count').match(/([\d,]+) upvote/)?.[1]);
     const video = attr(node, 'video source', 'src');
-    if (video) return {title, link, video: absolute(video), image: absolute(attr(node, 'video', 'poster'))};
+    if (video) return {title, link, video: absolute(video), image: absolute(attr(node, 'video', 'poster')), score};
     const image = attr(node, 'img.base-img', 'src') || attr(node, '.base-img', 'data-src');
-    return image ? {title, link, image: absolute(image)} : null;
-  }),
+    return image ? {title, link, image: absolute(image), score} : null;
+  }), {mixList: 1}), // Mix takes the best of the day
 
   // Lemmy (an open Reddit-like network), through lemmy.world's public API: lemmyshitpost is its busiest meme
   // community (a couple of posts an hour), memes is quieter.
   // Only pictures kept by Lemmy itself (/pictrs/) are shown; the app can save and share only those.
   'Lemmy': {
+    fresh: true,
+    mixList: 1, // Mix takes the best of the day
     lists: [lemmy('Gorące', 'lemmyshitpost', 'Hot'), lemmy('Najlepsze dnia', 'lemmyshitpost', 'TopDay'), lemmy('Memes', 'memes', 'Hot')],
     parse(body, address) {
       const data = JSON.parse(body);
       const posts = data.posts.filter(({post}) => !post.nsfw && post.url && /^image\//.test(post.url_content_type || '')
-        && new URL(post.url).pathname.startsWith('/pictrs/')).map(({post}) => ({
+        && new URL(post.url).pathname.startsWith('/pictrs/')).map(({post, counts}) => ({
         title: post.name,
         link: post.ap_id || 'https://lemmy.world/post/' + post.id,
         image: post.url,
+        score: counts?.score || 0,
+        time: Date.parse(post.published) || 0,
       }));
       const first = address.replace(/&page_cursor=.*$/, '');
       return {posts, more: Boolean(data.next_page), cursor: data.next_page ? first + '&page_cursor=' + data.next_page : ''};
@@ -330,7 +363,7 @@ let paging = load('paging', false);
 
 // Everything else the settings screen changes. New options get their default from here.
 const DEFAULTS = {
-  theme: 'auto', // auto (as Android's dark mode), light, dark
+  theme: 'auto', // auto (as Android's dark mode), light, dark, or a look of its own: comic (a light one)
   accent: 'green', // a key of ACCENTS
   autoUpdate: true, // looks for a newer release once a week
   mixSites: ['9GAG', 'Demoty', 'Jbzd', 'Kwejk', 'Mistrzowie', 'Faktopedia', 'Imgflip', 'Lemmy'], // sites in the Mix list
@@ -361,6 +394,8 @@ const ACCENTS = {
 };
 const knownAccent = (name) => Object.hasOwn(ACCENTS, name) ? name : 'green';
 const TEXT_SIZES = [[0.9, 'Mała'], [1, 'Zwykła'], [1.15, 'Duża'], [1.3, 'Bardzo duża']];
+// Looks with colours of their own, chosen under the themes in place of them, as in Tuneport.
+const OWN_LOOKS = ['comic'];
 
 const storedOptions = load('options', {});
 const options = {...DEFAULTS, ...storedOptions};
@@ -377,7 +412,10 @@ delete options.swipeFavorite;
 // Up to 1.16: a separate black theme and title sizes of their own. Black is now the dark theme, and the
 // title size is the size of all the text, the nearest of the four.
 if (options.theme === 'black') options.theme = 'dark';
-if (!['auto', 'light', 'dark'].includes(options.theme)) options.theme = 'auto';
+// A 1.19 test build had the comic look as a box to tick; it is a look in place of the theme now.
+if (options.comic) options.theme = 'comic';
+delete options.comic;
+if (!['auto', 'light', 'dark', ...OWN_LOOKS].includes(options.theme)) options.theme = 'auto';
 options.accent = knownAccent(options.accent);
 options.textSize = TEXT_SIZES.map(([size]) => size)
   .reduce((best, size) => Math.abs(size - Number(options.textSize)) < Math.abs(best - Number(options.textSize)) ? size : best, 1);
@@ -390,10 +428,12 @@ function setOption(name, value) {
 
 function applyOptions() {
   const night = window.App?.nightMode ? window.App.nightMode() : matchMedia('(prefers-color-scheme: dark)').matches;
-  const theme = options.theme === 'auto' ? (night ? 'dark' : 'light') : options.theme;
+  const comic = options.theme === 'comic'; // a light look
+  const theme = options.theme === 'auto' ? (night ? 'dark' : 'light') : comic ? 'light' : options.theme;
   document.documentElement.dataset.theme = theme;
   document.documentElement.dataset.accent = knownAccent(options.accent);
-  window.App?.bars?.(theme);
+  document.documentElement.toggleAttribute('data-comic', comic);
+  window.App?.bars?.(comic ? 'comic' : theme);
   document.body.classList.toggle('compact', options.compact);
   document.body.classList.toggle('no-seen', options.seen !== 'dim');
   document.documentElement.style.setProperty('--text-scale', options.textSize);
@@ -789,10 +829,20 @@ function star(post) {
     favorites = saved() ? favorites.filter((item) => postId(item) !== postId(post)) : [post, ...favorites];
     store('favorites', favorites);
     paint();
+    if (saved() && options.theme === 'comic') burst(button.closest('article'));
     return saved();
   };
   paint();
   return button;
+}
+
+// The comic look's joke: a post added to favorites goes off with a sound word.
+const SOUNDS = ['BUM!', 'ŁUP!', 'BACH!', 'TRACH!', 'PAF!', 'WOW!', 'BZDYK!', 'CHLAST!'];
+function burst(card) {
+  if (!card) return;
+  const word = element('div', {className: 'burst', ariaHidden: 'true'}, element('span', {textContent: SOUNDS[Math.floor(Math.random() * SOUNDS.length)]}));
+  card.append(word);
+  setTimeout(() => word.remove(), 900);
 }
 
 async function playFilm(post, poster, button) {
@@ -1120,7 +1170,7 @@ function settingsBox() {
       drawTabs();
     }));
   const mixSheet = () => openSheet('Mix',
-    hint('Lista Mix zbiera najnowsze wpisy z zaznaczonych serwisów, na przemian. Wczytuje stronę z każdego naraz, więc im więcej serwisów, tym dłużej.'),
+    hint('Lista Mix zbiera najlepiej ocenione wpisy z ostatniej doby z zaznaczonych serwisów. Każdy wpis jest oceniany na tle swojego serwisu. Im więcej serwisów, tym dłużej się wczytuje.'),
     ...order.filter((name) => !SOURCES[name]?.mix).map((name) => check(name, options.mixSites.includes(name), (value) => {
       setOption('mixSites', value ? [...options.mixSites, name] : options.mixSites.filter((site) => site !== name));
       forgetFeeds();
@@ -1153,11 +1203,17 @@ function settingsBox() {
         change.symbol = symbol;
         return choiceChip(options.theme === value, label, change);
       })),
-      heading('Kolor akcentu'),
-      accentPicker(options.accent, (name) => {
+      // A look of its own: a tile with a tick under the themes; a second tap goes back to "as the phone".
+      ...[['comic', 'Jak w komiksie', 'Kadry, dymki i BUM! przy ulubionych', 'message-circle']].map(([value, label, about, symbol]) =>
+        element('button', {className: options.theme === value ? 'choice on' : 'choice', ariaPressed: String(options.theme === value), onclick: () => {
+          setOption('theme', options.theme === value ? 'auto' : value);
+          redraw();
+        }}, icon(symbol), element('span', {}, label, element('small', {textContent: about})), ...(options.theme === value ? [icon('check')] : []))),
+      // A look of its own has its own colours, so no accent to choose.
+      ...(OWN_LOOKS.includes(options.theme) ? [] : [heading('Kolor akcentu'), accentPicker(options.accent, (name) => {
         setOption('accent', name);
         redraw();
-      }),
+      })]),
       heading('Wielkość tekstu'),
       element('div', {className: 'chips'}, ...TEXT_SIZES.map(([size, label]) => choiceChip(options.textSize === size, label, () => {
         setOption('textSize', size);

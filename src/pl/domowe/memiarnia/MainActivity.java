@@ -163,8 +163,9 @@ public class MainActivity extends Activity {
         // The page's background color behind the system bars, with dark or light bar icons to match.
         @JavascriptInterface
         public void bars(String theme) {
-            boolean light = "light".equals(theme);
-            int color = ground(!light);
+            boolean light = !"dark".equals(theme);
+            // The comic look is a light one on white paper.
+            int color = "comic".equals(theme) ? 0xffffffff : ground(!light);
             runOnUiThread(() -> {
                 root.setBackgroundColor(color);
                 web.setBackgroundColor(color);

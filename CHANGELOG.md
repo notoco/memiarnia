@@ -1,8 +1,11 @@
 # Zmiany
 
-## 1.19 (w przygotowaniu)
+## 1.19 (2026-12-27)
 - serwisy układa się przeciąganiem za trzy kreski i ukrywa krzyżykiem, prosto w panelu bocznym (przytrzymaj serwis)
   i tak samo w Ustawieniach → Serwisy i kolejność; ukryte wracają plusem.
+- dla żartu wygląd „Jak w komiksie” (Ustawienia → Wygląd, w miejsce motywu): wpisy jako skośne kadry na rastrze kropek, tytuły w dymkach,
+  a dodanie do ulubionych robi BUM!
+- Mix zbiera najlepiej ocenione wpisy z ostatniej doby z zaznaczonych serwisów; każdy wpis oceniany na tle swojego serwisu.
 
 ## 1.18 (2026-12-24)
 - tytuł wpisu ma całą szerokość i nie jest ucinany; zapisz, udostępnij i ulubione są pod wpisem;
