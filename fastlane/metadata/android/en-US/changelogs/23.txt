@@ -1,0 +1,1 @@
+- "Share the app" in the settings (About): sends a link that downloads the APK of the latest version

@@ -1,0 +1,1 @@
+- w ustawieniach (O aplikacji) kafelek „Udostępnij aplikację”: wysyła link, który od razu pobiera plik APK z najnowszą wersją

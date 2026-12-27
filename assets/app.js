@@ -1300,7 +1300,11 @@ function settingsBox() {
       ...(window.App?.update ? [updateTile(), check('Sprawdzaj nowe wersje', options.autoUpdate, option('autoUpdate'), 'Raz na dobę pyta GitHuba, nic o Tobie nie wysyła')] : []),
       element('div', {className: 'chips'},
         element('a', {className: 'chip', href: 'https://github.com/notoco/memiarnia'}, icon('external-link'), 'Strona projektu'),
-        chip('Źródła i linki', linksSheet, 'link')));
+        chip('Źródła i linki', linksSheet, 'link')),
+      // At the very bottom (DESIGN.md, chapter 6): a link that always downloads the latest APK (each release has memiarnia.apk), not the file itself.
+      element('button', {className: 'tile', onclick: () => fetch('/share?text=' + encodeURIComponent(
+        'Memiarnia – lekki czytnik serwisów z memami na Androida, bez reklam i śledzenia\nhttps://github.com/notoco/memiarnia/releases/latest/download/memiarnia.apk'))},
+        element('span', {className: 'words'}, 'Udostępnij aplikację', element('small', {textContent: 'Wysyła link do pliku APK z najnowszą wersją'})), icon('share')));
   };
   redraw();
   return box;

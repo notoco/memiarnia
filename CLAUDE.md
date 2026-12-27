@@ -17,12 +17,13 @@ Mistrzowie, Chamsko, Jbzd, Kwejk, Jeja, Faktopedia, Memy.pl, Paczaizm, Anonimowe
 - Package `pl.domowe.memiarnia`, minSdk 30. Version is in `AndroidManifest.xml`.
 
 ## Releasing
-Update `CHANGELOG.md`, the version in `AndroidManifest.xml`, the APK name in the README install command and
+Update `CHANGELOG.md`, the version in `AndroidManifest.xml` and
 `fastlane/metadata/android/{pl-PL,en-US}/changelogs/<versionCode>.txt`, then commit and tag with `git tag -a vX.Y -m "Memiarnia X.Y"`
 (annotated: the owner pushes with `--follow-tags`, which skips lightweight tags).
 APKs are not in git (F-Droid's scanner refuses binaries): after the owner pushes, build the signed APK from the tag
-and attach it as `memiarnia-X.Y.apk` (`cp build/memiarnia.apk build/memiarnia-X.Y.apk`,
-`gh release create vX.Y build/memiarnia-X.Y.apk`); Obtainium reads GitHub Releases.
+and attach it as `memiarnia.apk`, always this name and the only APK of the release (`gh release create vX.Y build/memiarnia.apk`):
+"Udostępnij aplikację" sends `…/releases/latest/download/memiarnia.apk` (DESIGN.md, chapter 6), and the app's own updater
+and Obtainium read GitHub Releases. Releases before 1.22 have `memiarnia-X.Y.apk`.
 Reproducible build: F-Droid (Debian trixie, `openjdk-21-jdk-headless`) runs `UNSIGNED=1 ./build.sh` on the tag and
 ships our signed APK from Releases only if it equals theirs apart from the signature. So official builds must use
 Debian's JDK 21 (`build.sh` picks `/usr/lib/jvm/java-21-openjdk-amd64` when javac is there), build-tools 35.0.0,

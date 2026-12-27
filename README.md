@@ -14,7 +14,7 @@ no backend: it downloads the sites' pages on the phone and keeps favorites local
 
 ## Pobierz
 
-APK najnowszej wersji: [**GitHub Releases**](https://github.com/notoco/memiarnia/releases/latest) (Android 11 lub nowszy).
+APK najnowszej wersji: [**memiarnia.apk**](https://github.com/notoco/memiarnia/releases/latest/download/memiarnia.apk), wszystkie wersje: [GitHub Releases](https://github.com/notoco/memiarnia/releases) (Android 11 lub nowszy).
 Zmiany w kolejnych wersjach: [CHANGELOG.md](CHANGELOG.md).
 
 Aktualizacje: od wersji 1.20 Memiarnia sama pyta GitHuba o nową wersję i instaluje ją jednym stuknięciem (Android za pierwszym
@@ -71,7 +71,7 @@ razem pyta o zgodę na instalowanie). Można też dodać adres `https://github.c
 Pobierz APK (link wyżej) i otwórz go w telefonie; Android poprosi o zgodę na instalację z tego źródła. Albo przez USB:
 
 ```bash
-adb install -r memiarnia-1.13.apk
+adb install -r memiarnia.apk
 ```
 
 ## Budowanie

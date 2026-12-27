@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.22 (2026-12-27)
+- w Ustawieniach → O aplikacji kafelek „Udostępnij aplikację”: wysyła link, który od razu pobiera plik APK z najnowszą wersją.
+
 ## 1.21 (2026-12-27)
 - w Ustawieniach → O aplikacji chip „Źródła i linki”: serwisy, z których pochodzą wpisy, ikony i GitHub, każdy z linkiem.
 
