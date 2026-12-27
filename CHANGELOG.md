@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.25 (2026-12-27)
+- po przełączeniu na inną aplikację i powrocie lista zostaje tam, gdzie była; od góry zaczyna się dopiero po ponownym uruchomieniu.
+
 ## 1.24 (2026-12-27)
 - „Komiks nocą”: tło strony prawdziwie czarne (AMOLED), kadry i dymki bez zmian.
 

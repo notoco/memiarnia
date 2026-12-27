@@ -54,7 +54,7 @@ razem pyta o zgodę na instalowanie). Można też dodać adres `https://github.c
 - odświeżanie przeciągnięciem w dół albo przyciskiem ↻ na górnym pasku,
 - lista serwisów i ustawienia w panelu bocznym (☰),
 - filmy startują po dotknięciu (albo same, jeśli tak ustawisz), wspólny przełącznik dźwięku,
-- przy przełączaniu serwisów każda lista pamięta swoje miejsce, a po ponownym otwarciu aplikacji listy zaczynają się od góry; wpisy już widziane mają przyciemniony nagłówek (albo są ukrywane),
+- przy przełączaniu serwisów każda lista pamięta swoje miejsce, a po przełączeniu na inną aplikację i powrocie miejsce zostaje, a od góry listy zaczynają się dopiero po ponownym uruchomieniu; wpisy już widziane mają przyciemniony nagłówek (albo są ukrywane),
 - gesty: przesunięcie w prawo otwiera panel, przesunięcie karty w lewo dodaje do ulubionych (do zmiany w ustawieniach:
   udostępnij, zapisz, ukryj wpis); rozsuwanie palcami na wpisie tekstowym powiększa tekst,
 - ustawienia: motyw jak w systemie, ciemny, czarny (AMOLED) lub jasny, rozmiar tytułów i tekstu, kompaktowe karty, serwis po starcie,

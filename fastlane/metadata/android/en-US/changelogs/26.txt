@@ -1,0 +1,1 @@
+- switching to another app and back keeps your place in the list; it starts from the top only after the app is started again

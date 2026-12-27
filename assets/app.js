@@ -1290,7 +1290,6 @@ function settingsBox() {
       element('div', {className: 'chips'},
         chip('Zapisz', saveBackup, 'download'),
         chip('Wczytaj', () => {
-          ownTrip = Date.now(); // the file picker is a trip out of the app
           window.App?.pick();
         }, 'upload')),
 
@@ -1625,25 +1624,7 @@ document.getElementById('menu').onclick = () => openDrawer();
 siteName.onclick = () => window.scrollTo({top: 0, behavior: 'smooth'});
 drawer.onclick = (event) => { if (event.target === drawer) history.back(); };
 
-// Coming back to the app after it was minimized starts again from the top of a freshly loaded list,
-// as after starting it. Lists switched within the app keep their places. Trips out of the app that the
-// app itself started (sharing, a link opened in the browser) do not count: the place stays.
-let ownTrip = 0;
-document.addEventListener('click', (event) => {
-  if (event.target.closest('a[href^="http"], button.share, [data-trip]')) ownTrip = Date.now();
-}, true);
-let hiddenSince = 0;
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) {
-    hiddenSince = Date.now();
-    return;
-  }
-  const ours = ownTrip && hiddenSince - ownTrip < 5000;
-  ownTrip = 0;
-  if (!hiddenSince || ours) return;
-  hiddenSince = 0;
-  location.replace(location.pathname);
-});
+// Switching to another app and back keeps the place: the list starts from the top only after the app is started again.
 
 // The bar slides away while scrolling down and returns on the way up.
 let lastScroll = 0;
@@ -1757,9 +1738,8 @@ function confirmSheet(question, text, label, action) {
 function postMenu(card) {
   const post = card.post;
   const close = () => { if (!sheet.hidden) history.back(); };
-  const item = (symbol, label, action, trip) => {
+  const item = (symbol, label, action) => {
     const button = element('button', {className: 'choice'}, icon(symbol), element('span', {textContent: label}));
-    if (trip) button.dataset.trip = '1';
     button.onclick = () => {
       close();
       action();
@@ -1773,10 +1753,10 @@ function postMenu(card) {
     items.push(item('star', on ? 'Usuń z ulubionych' : 'Dodaj do ulubionych',
       () => say(button('star').onclick() ? '★ Dodano do ulubionych' : 'Usunięto z ulubionych')));
   }
-  if (button('share')) items.push(item('share', post.text ? 'Udostępnij tekst' : 'Udostępnij obrazek lub film', () => button('share').onclick(), true));
+  if (button('share')) items.push(item('share', post.text ? 'Udostępnij tekst' : 'Udostępnij obrazek lub film', () => button('share').onclick()));
   if (button('save')) items.push(item('download', 'Zapisz w galerii', () => button('save').onclick()));
   if (post.link) {
-    items.push(item('link', 'Udostępnij link', () => fetch('/share?text=' + encodeURIComponent((post.title ? post.title + '\n' : '') + post.link)), true));
+    items.push(item('link', 'Udostępnij link', () => fetch('/share?text=' + encodeURIComponent((post.title ? post.title + '\n' : '') + post.link))));
     items.push(item('copy', 'Kopiuj link', () => {
       window.App?.copy(post.link);
       say('Skopiowano link');

@@ -1,0 +1,1 @@
+- po przełączeniu na inną aplikację i powrocie lista zostaje tam, gdzie była; od góry zaczyna się dopiero po ponownym uruchomieniu
