@@ -1299,7 +1299,8 @@ function settingsBox() {
       hint('Lekki czytnik serwisów z memami, bez reklam i śledzenia. Wpisy pochodzą z serwisów i należą do ich autorów.'),
       ...(window.App?.update ? [updateTile(), check('Sprawdzaj nowe wersje', options.autoUpdate, option('autoUpdate'), 'Raz na dobę pyta GitHuba, nic o Tobie nie wysyła')] : []),
       element('div', {className: 'chips'},
-        element('a', {className: 'chip', href: 'https://github.com/notoco/memiarnia'}, icon('external-link'), 'Strona projektu')));
+        element('a', {className: 'chip', href: 'https://github.com/notoco/memiarnia'}, icon('external-link'), 'Strona projektu'),
+        chip('Źródła i linki', linksSheet, 'link')));
   };
   redraw();
   return box;
@@ -1309,6 +1310,33 @@ function settingsBox() {
 function leaveSettings() {
   if (returnTo !== null) history.back();
   else open(order.find((name) => SOURCES[name] && !hidden.has(name)) || FAVORITES);
+}
+
+// "Źródła i linki" (DESIGN.md, chapter 6): the sites first, then the icons, GitHub last; the same list is in README.md.
+const LINKS = [
+  ['9GAG', 'Memy z całego świata', 'https://9gag.com/'],
+  ['Demotywatory', 'Plakaty z podpisem', 'https://demotywatory.pl/'],
+  ['Joe Monster', 'Obrazki i filmy', 'https://joemonster.org/'],
+  ['Wiocha', 'Memy', 'https://wiocha.pl/'],
+  ['Mistrzowie', 'Obrazki z podpisem', 'https://mistrzowie.org/'],
+  ['Chamsko', 'Śmieszne obrazki', 'https://chamsko.pl/'],
+  ['Jbzd', 'Memy', 'https://jbzd.com.pl/'],
+  ['Kwejk', 'Memy', 'https://kwejk.pl/'],
+  ['Jeja', 'Memy i filmy', 'https://memy.jeja.pl/'],
+  ['Faktopedia', 'Ciekawostki', 'https://faktopedia.pl/'],
+  ['Memy.pl', 'Memy', 'https://memy.pl/'],
+  ['Paczaizm', 'Memy', 'https://paczaizm.pl/'],
+  ['Anonimowe', 'Historie tekstowe', 'https://anonimowe.pl/'],
+  ['Piekielni', 'Historie tekstowe', 'https://piekielni.pl/'],
+  ['Imgflip', 'Memy po angielsku', 'https://imgflip.com/'],
+  ['Lemmy', 'Memy z otwartej sieci (lemmy.world)', 'https://lemmy.world/'],
+  ['Tabler Icons', 'Ikony (licencja MIT)', 'https://tabler.io/icons'],
+  ['GitHub', 'Kod źródłowy, wydania i sprawdzanie aktualizacji', 'https://github.com/notoco/memiarnia'],
+];
+
+function linksSheet() {
+  openSheet('Źródła i linki', ...LINKS.map(([name, about, href]) => element('a', {className: 'tile', href},
+    element('span', {className: 'words'}, name, element('small', {textContent: about})), icon('link'))));
 }
 
 // New versions, as in Tuneport: GitHub is asked once a day, and one tap downloads and installs the new one (Updates.java).

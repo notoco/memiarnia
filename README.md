@@ -113,6 +113,29 @@ Gdy serwis przebuduje stronę, trzeba poprawić jego parser. Zgłoszenia i popra
 Treści należą do ich autorów i serwisów. To nieoficjalny projekt do użytku prywatnego, niezwiązany z żadnym
 z obsługiwanych serwisów.
 
+## Źródła i linki
+
+Ta sama lista jest w aplikacji: Ustawienia → O aplikacji → Źródła i linki.
+
+- [9GAG](https://9gag.com/) – memy z całego świata
+- [Demotywatory](https://demotywatory.pl/) – plakaty z podpisem
+- [Joe Monster](https://joemonster.org/) – obrazki i filmy
+- [Wiocha](https://wiocha.pl/) – memy
+- [Mistrzowie](https://mistrzowie.org/) – obrazki z podpisem
+- [Chamsko](https://chamsko.pl/) – śmieszne obrazki
+- [Jbzd](https://jbzd.com.pl/) – memy
+- [Kwejk](https://kwejk.pl/) – memy
+- [Jeja](https://memy.jeja.pl/) – memy i filmy
+- [Faktopedia](https://faktopedia.pl/) – ciekawostki
+- [Memy.pl](https://memy.pl/) – memy
+- [Paczaizm](https://paczaizm.pl/) – memy
+- [Anonimowe](https://anonimowe.pl/) – historie tekstowe
+- [Piekielni](https://piekielni.pl/) – historie tekstowe
+- [Imgflip](https://imgflip.com/) – memy po angielsku
+- [Lemmy](https://lemmy.world/) – memy z otwartej sieci (lemmy.world)
+- [Tabler Icons](https://tabler.io/icons) – ikony (licencja mit)
+- [GitHub](https://github.com/notoco/memiarnia) – kod źródłowy, wydania i sprawdzanie aktualizacji
+
 ## Licencja
 
 Kod aplikacji: MIT, zobacz [LICENSE](LICENSE). Licencja nie obejmuje treści pobieranych z serwisów.

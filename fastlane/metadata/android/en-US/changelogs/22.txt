@@ -1,0 +1,1 @@
+- "Sources and links" in the settings (About): the sites the posts come from, the icons and GitHub, each with a link

@@ -1,0 +1,1 @@
+- w ustawieniach (O aplikacji) chip „Źródła i linki”: serwisy, z których pochodzą wpisy, ikony i GitHub, każdy z linkiem

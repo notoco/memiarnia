@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.21 (2026-12-27)
+- w Ustawieniach → O aplikacji chip „Źródła i linki”: serwisy, z których pochodzą wpisy, ikony i GitHub, każdy z linkiem.
+
 ## 1.20 (2026-12-27)
 - aktualizacje z wnętrza aplikacji, jak w Tuneporcie: raz na dobę pyta GitHuba o nową wersję, jedno stuknięcie
   ją pobiera i instaluje; w Ustawieniach → O aplikacji „Co nowego i aktualizacja” pokazuje zmiany w kolejnych wersjach.
