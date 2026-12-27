@@ -363,9 +363,9 @@ let paging = load('paging', false);
 
 // Everything else the settings screen changes. New options get their default from here.
 const DEFAULTS = {
-  theme: 'auto', // auto (as Android's dark mode), light, dark, or a look of its own: comic (a light one)
+  theme: 'auto', // auto (as Android's dark mode), light, dark, or a look of its own: comic (a light one), comicDark (a darker one)
   accent: 'green', // a key of ACCENTS
-  autoUpdate: true, // looks for a newer release once a week
+  autoUpdate: true, // asks GitHub for a new version once a day
   mixSites: ['9GAG', 'Demoty', 'Jbzd', 'Kwejk', 'Mistrzowie', 'Faktopedia', 'Imgflip', 'Lemmy'], // sites in the Mix list
   textSize: 1, // scale of all the text of the app: 0.9, 1, 1.15 or 1.3 (DESIGN.md)
   storySize: 1, // scale of the text of text posts (Anonimowe, Piekielni); pinching changes this one
@@ -395,7 +395,7 @@ const ACCENTS = {
 const knownAccent = (name) => Object.hasOwn(ACCENTS, name) ? name : 'green';
 const TEXT_SIZES = [[0.9, 'Mała'], [1, 'Zwykła'], [1.15, 'Duża'], [1.3, 'Bardzo duża']];
 // Looks with colours of their own, chosen under the themes in place of them, as in Tuneport.
-const OWN_LOOKS = ['comic'];
+const OWN_LOOKS = ['comic', 'comicDark'];
 
 const storedOptions = load('options', {});
 const options = {...DEFAULTS, ...storedOptions};
@@ -428,12 +428,12 @@ function setOption(name, value) {
 
 function applyOptions() {
   const night = window.App?.nightMode ? window.App.nightMode() : matchMedia('(prefers-color-scheme: dark)').matches;
-  const comic = options.theme === 'comic'; // a light look
-  const theme = options.theme === 'auto' ? (night ? 'dark' : 'light') : comic ? 'light' : options.theme;
+  const comic = OWN_LOOKS.includes(options.theme); // the comic looks: on white paper or at night, in graphite
+  const theme = options.theme === 'auto' ? (night ? 'dark' : 'light') : comic ? (options.theme === 'comicDark' ? 'dark' : 'light') : options.theme;
   document.documentElement.dataset.theme = theme;
   document.documentElement.dataset.accent = knownAccent(options.accent);
   document.documentElement.toggleAttribute('data-comic', comic);
-  window.App?.bars?.(comic ? 'comic' : theme);
+  window.App?.bars?.(comic ? options.theme : theme);
   document.body.classList.toggle('compact', options.compact);
   document.body.classList.toggle('no-seen', options.seen !== 'dim');
   document.documentElement.style.setProperty('--text-scale', options.textSize);
@@ -829,7 +829,7 @@ function star(post) {
     favorites = saved() ? favorites.filter((item) => postId(item) !== postId(post)) : [post, ...favorites];
     store('favorites', favorites);
     paint();
-    if (saved() && options.theme === 'comic') burst(button.closest('article'));
+    if (saved() && OWN_LOOKS.includes(options.theme)) burst(button.closest('article'));
     return saved();
   };
   paint();
@@ -1154,6 +1154,17 @@ function settingsBox() {
       change(chosen);
       redraw();
     }));
+  // What changed in each version; a tap asks GitHub at once.
+  const updateTile = () => {
+    const text = () => newVersions().length ? 'Jest wersja ' + newVersions()[0].version : load('update', null) ? 'Masz najnowszą wersję' : 'Lista zmian w kolejnych wersjach';
+    const tile = opener('Co nowego i aktualizacja', text(), async () => {
+      tile.querySelector('small').textContent = 'Sprawdzam…';
+      await askForUpdates().catch(console.error);
+      tile.querySelector('small').textContent = text();
+      updateSheet();
+    });
+    return tile;
+  };
   const chip = (label, onclick, symbol) => element('button', {className: 'chip', onclick}, icon(symbol), label);
   const choiceChip = (on, label, onclick, content) => element('button', {className: (content ? 'chip letter' : 'chip bare') + (on ? ' on' : ''),
     title: label, ariaLabel: label, ariaPressed: String(on), onclick}, content || icon(onclick.symbol));
@@ -1186,7 +1197,6 @@ function settingsBox() {
       setOption('words', words.value);
       forgetFeeds();
     };
-    const update = element('p', {className: 'line hint'});
     const themes = [['auto', 'Jak w telefonie', 'device-mobile'], ['light', 'Jasny', 'sun'], ['dark', 'Ciemny', 'moon']];
     const again = () => {
       forgetFeeds();
@@ -1204,7 +1214,8 @@ function settingsBox() {
         return choiceChip(options.theme === value, label, change);
       })),
       // A look of its own: a tile with a tick under the themes; a second tap goes back to "as the phone".
-      ...[['comic', 'Jak w komiksie', 'Kadry, dymki i BUM! przy ulubionych', 'message-circle']].map(([value, label, about, symbol]) =>
+      ...[['comic', 'Jak w komiksie', 'Kadry, dymki i BUM! przy ulubionych', 'message-circle'],
+        ['comicDark', 'Komiks nocą', 'To samo, w ciemniejszych kolorach', 'moon']].map(([value, label, about, symbol]) =>
         element('button', {className: options.theme === value ? 'choice on' : 'choice', ariaPressed: String(options.theme === value), onclick: () => {
           setOption('theme', options.theme === value ? 'auto' : value);
           redraw();
@@ -1286,11 +1297,9 @@ function settingsBox() {
       heading('O aplikacji'),
       element('p', {textContent: 'Memiarnia ' + (window.App?.version() || '?')}),
       hint('Lekki czytnik serwisów z memami, bez reklam i śledzenia. Wpisy pochodzą z serwisów i należą do ich autorów.'),
+      ...(window.App?.update ? [updateTile(), check('Sprawdzaj nowe wersje', options.autoUpdate, option('autoUpdate'), 'Raz na dobę pyta GitHuba, nic o Tobie nie wysyła')] : []),
       element('div', {className: 'chips'},
-        chip('Sprawdź aktualizacje', () => checkUpdate(update), 'refresh'),
-        element('a', {className: 'chip', href: 'https://github.com/notoco/memiarnia'}, icon('external-link'), 'Strona projektu')),
-      update,
-      check('Sprawdzaj aktualizacje sam, raz w tygodniu', options.autoUpdate, option('autoUpdate')));
+        element('a', {className: 'chip', href: 'https://github.com/notoco/memiarnia'}, icon('external-link'), 'Strona projektu')));
   };
   redraw();
   return box;
@@ -1302,46 +1311,86 @@ function leaveSettings() {
   else open(order.find((name) => SOURCES[name] && !hidden.has(name)) || FAVORITES);
 }
 
-// Compares this version with the latest release on GitHub.
-async function latestRelease() {
-  const release = JSON.parse(await download('https://api.github.com/repos/notoco/memiarnia/releases/latest'));
-  const latest = release.tag_name.replace(/^v/, '');
-  const mine = window.App?.version() || '0';
-  const newer = latest.split('.').map(Number).reduce((result, part, index) => result ?? (part === (Number(mine.split('.')[index]) || 0) ? null : part > (Number(mine.split('.')[index]) || 0)), null);
-  return {latest, mine, url: release.html_url, newer};
+// New versions, as in Tuneport: GitHub is asked once a day, and one tap downloads and installs the new one (Updates.java).
+const RELEASES = 'https://api.github.com/repos/notoco/memiarnia/releases?per_page=10';
+let updateNews = null; // shows in the open sheet how the download goes
+
+function newerThan(one, other) {
+  const [a, b] = [one, other].map((text) => String(text).split('.').map(Number));
+  const at = [0, 1, 2].find((index) => (a[index] || 0) !== (b[index] || 0));
+  return at !== undefined && (a[at] || 0) > (b[at] || 0);
 }
 
-async function checkUpdate(line) {
-  line.textContent = 'Sprawdzam…';
-  try {
-    const release = await latestRelease();
-    if (release.newer) {
-      line.replaceChildren('Jest nowa wersja ' + release.latest + '. ', element('a', {href: release.url, textContent: 'Pobierz z GitHuba'}));
-    } else {
-      line.textContent = 'Masz najnowszą wersję (' + release.mine + ').';
-    }
-  } catch (error) {
-    line.textContent = 'Nie udało się sprawdzić (' + error.message + ').';
-  }
+const newVersions = () => (load('update', null)?.list || []).filter(({version, url}) => url && newerThan(version, window.App?.version() || '999'));
+
+async function askForUpdates() {
+  const all = JSON.parse(await download(RELEASES));
+  store('update', {at: Date.now(), list: all.filter((release) => !release.draft && !release.prerelease).map((release) => {
+    const file = release.assets.find(({name}) => name.endsWith('.apk'));
+    return {version: release.tag_name.replace(/^v/, ''), notes: release.body || '', url: file?.browser_download_url, size: file?.size};
+  })});
 }
 
-// Once a week a quiet look for a newer release; a bar at the bottom tells about it until it is closed.
-async function autoCheckUpdate() {
-  if (!options.autoUpdate || Date.now() - load('updateChecked', 0) < 7 * 86400000) return;
-  try {
-    const release = await latestRelease();
-    store('updateChecked', Date.now());
-    if (!release.newer || load('updateDismissed', '') === release.latest) return;
-    const bar = element('div', {id: 'update'}, element('span', {textContent: 'Jest nowa wersja Memiarni: ' + release.latest}),
-      element('a', {href: release.url, textContent: 'Pobierz'}));
-    bar.append(iconButton('x', 'Zamknij', () => {
-      store('updateDismissed', release.latest);
-      bar.remove();
-    }));
-    document.body.append(bar);
-  } catch {
-    // No network now: next start tries again.
+// The notes of a release are the lines of CHANGELOG.md: "- " opens a point, an indented line goes on with it.
+function notesOf({notes}) {
+  const points = [];
+  for (const line of notes.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    if (/^\s+\S/.test(line) && points.length && !/^\s*[-*]\s/.test(line)) points[points.length - 1] += ' ' + line.trim();
+    else points.push(line.replace(/^\s*[-*]\s+/, ''));
   }
+  return element('ul', {className: 'notes'}, ...points.map((point) => element('li', {textContent: point.replace(/[;,]$/, '')})));
+}
+
+function updateSheet() {
+  const fresh = newVersions();
+  const list = fresh.length ? fresh : (load('update', null)?.list || []).slice(0, 5);
+  const told = element('p', {className: 'hint', role: 'status', textContent: 'Memiarnia się zamknie. Potem otwórz ją jeszcze raz.'});
+  const content = [];
+  if (fresh.length) {
+    const size = fresh[0].size ? ' (' + (fresh[0].size / 1e6).toLocaleString('pl-PL', {maximumFractionDigits: 1}) + ' MB)' : '';
+    const start = element('button', {className: 'button', textContent: 'Aktualizuj' + size, onclick: () => {
+      start.disabled = true;
+      told.textContent = 'Pobieram…';
+      updateNews = (news) => {
+        const percent = Number(news);
+        told.textContent = news === 'ask' ? 'Android pyta o zgodę.' : news === 'stopped' ? 'Przerwane, zostaje obecna wersja.'
+          : news === 'failed' ? 'Nie udało się. Zostaje obecna wersja.'
+          : percent < 100 ? 'Pobieram… ' + percent + '%' : 'Instaluję. Ochrona Google Play może zapytać o zgodę. Gdy Memiarnia się zamknie, otwórz ją jeszcze raz.';
+        start.disabled = !['stopped', 'failed'].includes(news);
+      };
+      window.App.update(fresh[0].url);
+    }});
+    content.push(element('div', {className: 'updating'}, start, told));
+  }
+  if (list.length) list.forEach((release) => content.push(...(fresh.length === 1 ? [] : [element('h3', {textContent: release.version})]), notesOf(release)));
+  else content.push(element('p', {className: 'hint', textContent: 'Nie udało się zapytać GitHuba. Spróbuj, gdy będzie sieć.'}));
+  openSheet(fresh.length ? 'Jest wersja ' + fresh[0].version : 'Co nowego', ...content);
+}
+
+window.updateTold = (news) => updateNews?.(news);
+
+// A notice at the bottom with one thing to do, as in Tuneport: it goes away by itself after 6 s.
+function updateBar(text, label, action) {
+  document.getElementById('update')?.remove();
+  const bar = element('div', {id: 'update', role: 'status'}, element('span', {textContent: text}));
+  bar.append(element('button', {textContent: label, onclick: () => {
+    bar.remove();
+    action();
+  }}));
+  document.body.append(bar);
+  setTimeout(() => bar.remove(), 6000);
+}
+
+async function watchUpdates() {
+  const version = window.App?.version();
+  if (!version) return;
+  const before = load('version', '');
+  if (before !== version) store('version', version);
+  const asked = options.autoUpdate && Date.now() - (load('update', null)?.at || 0) > 86400000;
+  if (asked) await askForUpdates();
+  if (asked && newVersions().length) updateBar('Jest wersja ' + newVersions()[0].version, 'Zobacz', updateSheet);
+  else if (before && newerThan(version, before)) updateBar('Memiarnia ma już wersję ' + version, 'Co nowego', updateSheet);
 }
 
 const LABELS = {[FAVORITES]: 'Ulubione', [SETTINGS]: 'Ustawienia'};
@@ -1918,5 +1967,5 @@ applyOptions();
 const usable = (name) => SOURCES[name] && !hidden.has(name);
 const saved = usable(options.start) ? options.start : load('tab', '');
 open(restored !== null ? SETTINGS : usable(saved) ? saved : order.find((name) => !hidden.has(name)) || SETTINGS);
-setTimeout(autoCheckUpdate, 4000);
+setTimeout(() => watchUpdates().catch(console.error), 4000);
 if (restored !== null) alertLine('Wczytano kopię. Dodane ulubione: ' + restored + '.');

@@ -17,7 +17,8 @@ no backend: it downloads the sites' pages on the phone and keeps favorites local
 APK najnowszej wersji: [**GitHub Releases**](https://github.com/notoco/memiarnia/releases/latest) (Android 11 lub nowszy).
 Zmiany w kolejnych wersjach: [CHANGELOG.md](CHANGELOG.md).
 
-Automatyczne aktualizacje: dodaj adres `https://github.com/notoco/memiarnia` w aplikacji
+Aktualizacje: od wersji 1.20 Memiarnia sama pyta GitHuba o nową wersję i instaluje ją jednym stuknięciem (Android za pierwszym
+razem pyta o zgodę na instalowanie). Można też dodać adres `https://github.com/notoco/memiarnia` w aplikacji
 [Obtainium](https://github.com/ImranR98/Obtainium).
 
 ## Serwisy
@@ -61,7 +62,7 @@ Automatyczne aktualizacje: dodaj adres `https://github.com/notoco/memiarnia` w a
 - Mix: najnowsze wpisy z wybranych serwisów na jednej liście, na przemian,
 - przytrzymanie wpisu otwiera menu (ulubione, udostępnij plik lub link, zapisz, kopiuj, otwórz w przeglądarce, ukryj),
 - serwis, który ostatnio się nie wczytał, ma w panelu czerwoną kropkę,
-- sprawdzanie aktualizacji na GitHubie, samo raz w tygodniu albo na żądanie (Ustawienia → O aplikacji),
+- nowe wersje z GitHuba instalowane z wnętrza aplikacji, z listą zmian (Ustawienia → O aplikacji),
 - film można obejrzeć na pełnym ekranie, także po obrocie telefonu,
 - górny pasek chowa się przy przewijaniu w dół i wraca przy przewijaniu w górę.
 

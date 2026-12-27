@@ -110,6 +110,12 @@ public class MainActivity extends Activity {
         // Only the app's own page runs in this WebView (sites are downloaded, never loaded), so the bridge is safe.
         web.addJavascriptInterface(new Bridge(), "App");
         web.loadUrl("https://" + HOST + "/index.html");
+        // How a download of a new version goes, told to the page by window.updateTold.
+        Updates.listener = (news) -> runOnUiThread(() -> {
+            if (web != null) {
+                web.evaluateJavascript("window.updateTold?.('" + news + "')", null);
+            }
+        });
     }
 
     @Override
@@ -126,6 +132,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        Updates.listener = null;
         ((FrameLayout) web.getParent()).removeView(web);
         web.destroy();
         super.onDestroy();
@@ -154,6 +161,12 @@ public class MainActivity extends Activity {
             }
         }
 
+        // Downloads a new version from the app's releases on GitHub into Android's installer.
+        @JavascriptInterface
+        public void update(String address) {
+            Updates.install(getApplicationContext(), address);
+        }
+
         // True when Android is in dark mode, for the "as the system" theme.
         @JavascriptInterface
         public boolean nightMode() {
@@ -163,9 +176,9 @@ public class MainActivity extends Activity {
         // The page's background color behind the system bars, with dark or light bar icons to match.
         @JavascriptInterface
         public void bars(String theme) {
-            boolean light = !"dark".equals(theme);
-            // The comic look is a light one on white paper.
-            int color = "comic".equals(theme) ? 0xffffffff : ground(!light);
+            boolean light = !"dark".equals(theme) && !"comicDark".equals(theme);
+            // The comic looks: white paper, or graphite at night.
+            int color = "comic".equals(theme) ? 0xffffffff : "comicDark".equals(theme) ? 0xff26262a : ground(!light);
             runOnUiThread(() -> {
                 root.setBackgroundColor(color);
                 web.setBackgroundColor(color);

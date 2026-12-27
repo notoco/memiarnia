@@ -228,13 +228,22 @@ article.swiping { transition: none; }
 article.swiping.ready { box-shadow: 0 0 0 2px var(--accent); }
 
 /* A message at the bottom: a pill in reversed colours */
-#toast, #update { position: fixed; left: 1rem; right: 1rem; bottom: 1.5rem; max-width: 30rem; margin: 0 auto;
+#toast { position: fixed; left: 1rem; right: 1rem; bottom: 1.5rem; max-width: 30rem; margin: 0 auto;
   display: flex; align-items: center; gap: .75rem; min-height: 3.25rem; padding: .3rem 1.25rem; border-radius: 26px;
   background: var(--ink); color: var(--ground); box-shadow: 0 .3rem 1rem var(--shadow); }
 #toast { z-index: 300; pointer-events: none; }
-#update { z-index: 240; padding-right: .25rem; }
-#update span { flex: 1; }
-#update a { color: inherit; font-weight: 600; }
+/* A notice about a new version, as in Tuneport: a frosted pill in the tile's colour with the action in the accent */
+#update { position: fixed; left: 1rem; right: 1rem; bottom: 1.5rem; z-index: 240; width: fit-content; max-width: min(30rem, 100% - 2rem);
+  margin: 0 auto; display: flex; align-items: center; gap: 1rem; min-height: 3rem; padding: .3rem 1.25rem; border: 1px solid var(--line);
+  border-radius: 1.6rem; background: color-mix(in srgb, var(--card) 85%, transparent); backdrop-filter: blur(14px); color: var(--ink);
+  box-shadow: 0 .4rem 1.5rem var(--shadow); }
+#update button { min-height: 48px; padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 500; }
+/* What changed in a version */
+.notes { margin: .25rem 0 1rem; padding-left: 1.2rem; list-style: disc; }
+.notes li { margin: .35rem 0; }
+.menu h3 { margin: 1rem 0 0; font-size: 1rem; }
+.updating { margin-bottom: 1rem; }
+.updating .button { width: 100%; margin: 0; }
 #update .icon { color: inherit; }
 
 /* Sheet from the bottom: post menu, choices, questions */
@@ -306,6 +315,8 @@ a.chip { color: inherit; text-decoration: none; }
 :root[data-comic] { --comic-page: #ffffff; --comic-panel: #ececec; --comic-dots: #c2c2c2; --comic-ink: #111111;
   --comic-yellow: #ffe14d; --comic-red: #e3261c; --slant: 18px; --rule: 3px;
   --card: #ededed; --tip: #e4e4e4; --line: #d6d6d6; } /* on white paper the tiles of the settings stay grey */
+:root[data-comic][data-theme=dark] { --comic-page: #26262a; --comic-panel: #34343a; --comic-dots: #44444b; --comic-ink: #e6e6e6;
+  --card: #34343a; --tip: #3c3c43; --line: #4a4a52; } /* "Komiks nocą": graphite, not black; the bubbles stay white */
 :root[data-comic] body, :root[data-comic] #top, :root[data-comic] .head, :root[data-comic] #viewer,
 :root[data-comic] #viewer > header { background: var(--comic-page); }
 /* The name of the site as the title of a comic: heavy slanted letters, yellow in black */

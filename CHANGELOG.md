@@ -1,5 +1,10 @@
 # Zmiany
 
+## 1.20 (w przygotowaniu)
+- aktualizacje z wnętrza aplikacji, jak w Tuneporcie: raz na dobę pyta GitHuba o nową wersję, jedno stuknięcie
+  ją pobiera i instaluje; w Ustawieniach → O aplikacji „Co nowego i aktualizacja” pokazuje zmiany w kolejnych wersjach.
+- nowy wygląd „Komiks nocą”: komiks w ciemniejszych, grafitowych kolorach (Ustawienia → Wygląd).
+
 ## 1.19 (2026-12-27)
 - serwisy układa się przeciąganiem za trzy kreski i ukrywa krzyżykiem, prosto w panelu bocznym (przytrzymaj serwis)
   i tak samo w Ustawieniach → Serwisy i kolejność; ukryte wracają plusem.
