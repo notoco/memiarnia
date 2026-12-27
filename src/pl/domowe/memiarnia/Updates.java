@@ -42,9 +42,6 @@ public class Updates extends BroadcastReceiver {
                 }
                 PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
                 params.setAppPackageName(context.getPackageName());
-                if (Build.VERSION.SDK_INT >= 31) {
-                    params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
-                }
                 id = installer.createSession(params);
                 try (PackageInstaller.Session session = installer.openSession(id)) {
                     download(address, session);

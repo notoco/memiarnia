@@ -1,0 +1,1 @@
+- aktualizacja z wnętrza aplikacji zawsze pyta o zgodę, bez cichych aktualizacji; plik podpisany schematem v2 (Play Protect blokował aplikację)

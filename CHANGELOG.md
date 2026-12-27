@@ -1,5 +1,9 @@
 # Zmiany
 
+## 1.23 (2026-12-27)
+- aktualizacja z wnętrza aplikacji zawsze pyta Androida o zgodę (bez cichych aktualizacji), a plik jest podpisany schematem v2, jak inne aplikacje autora:
+  Google Play Protect blokował Memiarnię jako „szkodliwą”.
+
 ## 1.22 (2026-12-27)
 - w Ustawieniach → O aplikacji kafelek „Udostępnij aplikację”: wysyła link, który od razu pobiera plik APK z najnowszą wersją.
 

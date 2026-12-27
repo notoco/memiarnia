@@ -1,0 +1,1 @@
+- updates from within the app always ask for consent, no silent updates; the APK is signed with scheme v2 (Play Protect blocked the app)
