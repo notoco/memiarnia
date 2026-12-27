@@ -316,8 +316,8 @@ a.chip { color: inherit; text-decoration: none; }
 :root[data-comic] { --comic-page: #ffffff; --comic-panel: #ececec; --comic-dots: #c2c2c2; --comic-ink: #111111;
   --comic-yellow: #ffe14d; --comic-red: #e3261c; --slant: 18px; --rule: 3px;
   --card: #ededed; --tip: #e4e4e4; --line: #d6d6d6; } /* on white paper the tiles of the settings stay grey */
-:root[data-comic][data-theme=dark] { --comic-page: #26262a; --comic-panel: #34343a; --comic-dots: #44444b; --comic-ink: #e6e6e6;
-  --card: #34343a; --tip: #3c3c43; --line: #4a4a52; } /* "Komiks nocą": graphite, not black; the bubbles stay white */
+:root[data-comic][data-theme=dark] { --comic-page: #000000; --comic-panel: #34343a; --comic-dots: #44444b; --comic-ink: #e6e6e6;
+  --card: #34343a; --tip: #3c3c43; --line: #4a4a52; } /* "Komiks nocą": a true black page, graphite panels; the bubbles stay white */
 :root[data-comic] body, :root[data-comic] #top, :root[data-comic] .head, :root[data-comic] #viewer,
 :root[data-comic] #viewer > header { background: var(--comic-page); }
 /* The name of the site as the title of a comic: heavy slanted letters, yellow in black */

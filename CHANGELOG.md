@@ -1,5 +1,8 @@
 # Zmiany
 
+## 1.24 (2026-12-27)
+- „Komiks nocą”: tło strony prawdziwie czarne (AMOLED), kadry i dymki bez zmian.
+
 ## 1.23 (2026-12-27)
 - aktualizacja z wnętrza aplikacji zawsze pyta Androida o zgodę (bez cichych aktualizacji), a plik jest podpisany schematem v2, jak inne aplikacje autora:
   Google Play Protect blokował Memiarnię jako „szkodliwą”.

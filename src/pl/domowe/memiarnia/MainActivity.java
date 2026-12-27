@@ -177,8 +177,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void bars(String theme) {
             boolean light = !"dark".equals(theme) && !"comicDark".equals(theme);
-            // The comic looks: white paper, or graphite at night.
-            int color = "comic".equals(theme) ? 0xffffffff : "comicDark".equals(theme) ? 0xff26262a : ground(!light);
+            // The comic looks: white paper, or a black page at night.
+            int color = "comic".equals(theme) ? 0xffffffff : "comicDark".equals(theme) ? 0xff000000 : ground(!light);
             runOnUiThread(() -> {
                 root.setBackgroundColor(color);
                 web.setBackgroundColor(color);
